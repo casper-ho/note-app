@@ -528,10 +528,9 @@
       elements.folderButton.title = selectedNotes.length > 0 ? "存入文件夹" : "新建文件夹";
       elements.folderButton.setAttribute("aria-label", elements.folderButton.title);
       elements.deleteSelectedButton.disabled = selectedIds.size === 0;
-      elements.selectionCount.textContent = selectionMode
-        ? `已选 ${selectedIds.size} 项`
-        : "已选 0 项";
-      elements.selectionCount.title = selectionMode
+      elements.selectionCount.hidden = selectedIds.size === 0;
+      elements.selectionCount.textContent = `已选 ${selectedIds.size} 项`;
+      elements.selectionCount.title = selectedIds.size > 0
         ? `当前列表已选 ${selectedVisibleCount} 项`
         : "";
     }
