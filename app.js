@@ -254,6 +254,11 @@
     return Array.isArray(payload.notes) ? payload.notes : [];
   }
 
+  async function loadCurrentUserFromApi() {
+    const payload = await requestJson("/api/me");
+    return payload.user || null;
+  }
+
   async function createNoteInApi(note) {
     const payload = await requestJson(NOTES_API, {
       method: "POST",
@@ -288,6 +293,7 @@
       deleteSelectedButton: documentRef.getElementById("deleteSelectedButton"),
       folderMenu: documentRef.getElementById("folderMenu"),
       selectionCount: documentRef.getElementById("selectionCount"),
+      usernameLabel: documentRef.getElementById("usernameLabel"),
       search: documentRef.getElementById("searchInput"),
       title: documentRef.getElementById("titleInput"),
       content: documentRef.getElementById("contentInput"),
@@ -308,6 +314,16 @@
     let initialized = false;
 
     elements.themeSelect.value = applyTheme(documentRef, loadTheme(storage));
+
+    async function initializeUser() {
+      if (!elements.usernameLabel) return;
+      try {
+        const user = await loadCurrentUserFromApi();
+        elements.usernameLabel.textContent = user?.username || "用户";
+      } catch {
+        elements.usernameLabel.textContent = "用户";
+      }
+    }
 
     function persist() {
       saveAppState(storage, { notes: usingApi ? [] : notes, folders });
@@ -807,10 +823,8 @@
       }
       const folder = createFolder(getNextDefaultFolderName(folders), []);
       folders = [...folders, folder];
-      currentFolderId = folder.id;
       selectedIds.clear();
       selectionMode = false;
-      activeId = null;
       elements.search.value = "";
       persist();
       render();
@@ -883,6 +897,7 @@
     });
 
     render();
+    initializeUser();
     initializeNotes();
 
     return {

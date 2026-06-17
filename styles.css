@@ -86,9 +86,34 @@ textarea {
 }
 
 .avatar-slot {
-  flex: 0 0 38px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  flex: 0 0 52px;
+  width: 52px;
+  min-width: 52px;
+}
+
+.user-avatar {
+  display: block;
   width: 38px;
   height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--input-bg);
+}
+
+.username-label {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-header h1 {
