@@ -1,5 +1,31 @@
 (function () {
   const STORAGE_KEY = "plain-notes:v1";
+  const NOTE_SELECTION_PREFIX = "note:";
+  const FOLDER_SELECTION_PREFIX = "folder:";
+
+  function noteSelectionKey(id) {
+    return `${NOTE_SELECTION_PREFIX}${id}`;
+  }
+
+  function folderSelectionKey(id) {
+    return `${FOLDER_SELECTION_PREFIX}${id}`;
+  }
+
+  function selectionKeyId(key) {
+    return key.includes(":") ? key.slice(key.indexOf(":") + 1) : key;
+  }
+
+  function selectedNoteIds(selectedKeys) {
+    return selectedKeys
+      .filter((key) => key.startsWith(NOTE_SELECTION_PREFIX))
+      .map(selectionKeyId);
+  }
+
+  function selectedFolderIds(selectedKeys) {
+    return selectedKeys
+      .filter((key) => key.startsWith(FOLDER_SELECTION_PREFIX))
+      .map(selectionKeyId);
+  }
 
   function createNote(overrides) {
     const now = new Date().toISOString();
@@ -13,26 +39,51 @@
     };
   }
 
+  function createFolder(name, noteIds) {
+    const now = new Date().toISOString();
+    return {
+      id: crypto.randomUUID(),
+      name: normalizeFolderName(name),
+      noteIds: [...new Set(noteIds)],
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
   function createInitialNote() {
     return createNote({ title: "新笔记", content: "开始记录你的想法。" });
   }
 
   function getNextDefaultTitle(notes) {
-    const defaultIndexes = notes
-      .map((note) => {
-        const title = note.title.trim();
-        if (title === "新笔记") return 0;
-        const match = title.match(/^新笔记(\d+)$/);
+    return getNextSequentialName(notes.map((note) => note.title), "新笔记");
+  }
+
+  function getNextDefaultFolderName(folders) {
+    return getNextSequentialName(folders.map((folder) => folder.name), "新文件夹");
+  }
+
+  function getNextSequentialName(names, baseName) {
+    const escapedBaseName = baseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(`^${escapedBaseName}(\\d+)$`);
+    const defaultIndexes = names
+      .map((name) => {
+        const value = String(name || "").trim();
+        if (value === baseName) return 0;
+        const match = value.match(pattern);
         return match ? Number(match[1]) : null;
       })
       .filter((index) => Number.isInteger(index));
 
-    if (defaultIndexes.length === 0) return "新笔记";
-    return `新笔记${Math.max(...defaultIndexes) + 1}`;
+    if (defaultIndexes.length === 0) return baseName;
+    return `${baseName}${Math.max(...defaultIndexes) + 1}`;
   }
 
   function normalizeTitle(note) {
     return note.title.trim() || "无标题笔记";
+  }
+
+  function normalizeFolderName(name) {
+    return name.trim() || "新文件夹";
   }
 
   function preview(note) {
@@ -71,6 +122,46 @@
     return notes.filter((note) => !removalSet.has(note.id));
   }
 
+  function removeNoteIdsFromFolders(folders, idsToRemove) {
+    const removalSet = new Set(idsToRemove);
+    return folders.map((folder) => ({
+      ...folder,
+      noteIds: folder.noteIds.filter((id) => !removalSet.has(id)),
+    }));
+  }
+
+  function getFolderNoteIds(folders) {
+    return new Set(folders.flatMap((folder) => folder.noteIds));
+  }
+
+  function getLooseNotes(notes, folders) {
+    const folderNoteIds = getFolderNoteIds(folders);
+    return notes.filter((note) => !folderNoteIds.has(note.id));
+  }
+
+  function createFolderFromNotes(folders, name, noteIds) {
+    const folder = createFolder(name, noteIds);
+    return [...removeNoteIdsFromFolders(folders, noteIds), folder];
+  }
+
+  function moveNotesToFolder(folders, targetFolderId, noteIds) {
+    const uniqueNoteIds = [...new Set(noteIds)];
+    const now = new Date().toISOString();
+    return removeNoteIdsFromFolders(folders, uniqueNoteIds).map((folder) => {
+      if (folder.id !== targetFolderId) return folder;
+      return {
+        ...folder,
+        noteIds: [...uniqueNoteIds, ...folder.noteIds],
+        updatedAt: now,
+      };
+    });
+  }
+
+  function removeFoldersByIds(folders, idsToRemove) {
+    const removalSet = new Set(idsToRemove);
+    return folders.filter((folder) => !removalSet.has(folder.id));
+  }
+
   function getMultiSelectLabel() {
     return "多选";
   }
@@ -88,7 +179,8 @@
   function loadNotes(storage) {
     try {
       const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "[]");
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) return parsed;
+      return Array.isArray(parsed.notes) ? parsed.notes : [];
     } catch {
       return [];
     }
@@ -98,6 +190,25 @@
     storage.setItem(STORAGE_KEY, JSON.stringify(notes));
   }
 
+  function loadAppState(storage) {
+    try {
+      const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "[]");
+      if (Array.isArray(parsed)) {
+        return { notes: parsed, folders: [] };
+      }
+      return {
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+      };
+    } catch {
+      return { notes: [], folders: [] };
+    }
+  }
+
+  function saveAppState(storage, state) {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
   function NotesApp(documentRef, storage) {
     const elements = {
       list: documentRef.getElementById("noteList"),
@@ -105,6 +216,9 @@
       deleteButton: documentRef.getElementById("deleteNoteButton"),
       multiSelectButton: documentRef.getElementById("multiSelectButton"),
       selectAllButton: documentRef.getElementById("selectAllButton"),
+      folderButton: documentRef.getElementById("folderButton"),
+      deleteSelectedButton: documentRef.getElementById("deleteSelectedButton"),
+      folderMenu: documentRef.getElementById("folderMenu"),
       selectionCount: documentRef.getElementById("selectionCount"),
       search: documentRef.getElementById("searchInput"),
       title: documentRef.getElementById("titleInput"),
@@ -113,13 +227,16 @@
       wordCount: documentRef.getElementById("wordCount"),
     };
 
-    let notes = loadNotes(storage);
+    const initialState = loadAppState(storage);
+    let notes = initialState.notes;
+    let folders = initialState.folders;
     let activeId = notes[0]?.id || null;
+    let currentFolderId = null;
     let selectionMode = false;
     let selectedIds = new Set();
 
     function persist() {
-      saveNotes(storage, notes);
+      saveAppState(storage, { notes, folders });
       elements.status.textContent = "已保存";
     }
 
@@ -128,12 +245,117 @@
     }
 
     function getVisibleNotes() {
-      return filterNotes(notes, elements.search.value);
+      const currentFolder = getCurrentFolder();
+      const baseNotes = currentFolder
+        ? notes.filter((note) => currentFolder.noteIds.includes(note.id))
+        : getLooseNotes(notes, folders);
+      return filterNotes(baseNotes, elements.search.value);
+    }
+
+    function getVisibleFolders() {
+      if (currentFolderId) return [];
+      const keyword = elements.search.value.trim().toLowerCase();
+      const sortedFolders = [...folders].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      if (!keyword) return sortedFolders;
+      return sortedFolders.filter((folder) => folder.name.toLowerCase().includes(keyword));
+    }
+
+    function getCurrentFolder() {
+      return folders.find((folder) => folder.id === currentFolderId) || null;
     }
 
     function pruneSelection() {
       const noteIds = new Set(notes.map((note) => note.id));
-      selectedIds = new Set([...selectedIds].filter((id) => noteIds.has(id)));
+      const folderIds = new Set(folders.map((folder) => folder.id));
+      selectedIds = new Set([...selectedIds].filter((key) => {
+        if (key.startsWith(NOTE_SELECTION_PREFIX)) return noteIds.has(selectionKeyId(key));
+        if (key.startsWith(FOLDER_SELECTION_PREFIX)) return folderIds.has(selectionKeyId(key));
+        return noteIds.has(key);
+      }));
+    }
+
+    function syncActiveNoteToCurrentView() {
+      const visibleNotes = getVisibleNotes();
+      if (visibleNotes.some((note) => note.id === activeId)) return;
+      activeId = visibleNotes[0]?.id || null;
+    }
+
+    function getSelectedNoteIds() {
+      return selectedNoteIds([...selectedIds]);
+    }
+
+    function hideFolderMenu() {
+      elements.folderMenu.hidden = true;
+      elements.folderMenu.innerHTML = "";
+    }
+
+    function positionFolderMenu(x, y) {
+      elements.folderMenu.hidden = false;
+      const width = elements.folderMenu.offsetWidth || 260;
+      const height = elements.folderMenu.offsetHeight || 220;
+      const viewportWidth = window.innerWidth || 1024;
+      const viewportHeight = window.innerHeight || 768;
+      const maxLeft = Math.max(12, viewportWidth - width - 12);
+      const maxTop = Math.max(12, viewportHeight - height - 12);
+      elements.folderMenu.style.left = `${Math.min(Math.max(12, x), maxLeft)}px`;
+      elements.folderMenu.style.top = `${Math.min(Math.max(12, y), maxTop)}px`;
+    }
+
+    function openFolderMenu(x, y) {
+      const noteIds = getSelectedNoteIds();
+      if (noteIds.length === 0) return;
+      elements.folderMenu.innerHTML = "";
+
+      const title = documentRef.createElement("div");
+      title.className = "folder-menu-title";
+      title.textContent = "存入文件夹";
+      elements.folderMenu.appendChild(title);
+
+      folders.forEach((folder) => {
+        const item = documentRef.createElement("button");
+        item.type = "button";
+        item.className = "folder-menu-item";
+        item.dataset.menuFolderId = folder.id;
+        item.textContent = folder.name;
+        elements.folderMenu.appendChild(item);
+      });
+
+      const newFolderItem = documentRef.createElement("button");
+      newFolderItem.type = "button";
+      newFolderItem.className = "folder-menu-item folder-menu-new";
+      newFolderItem.dataset.menuNewFolder = "true";
+      newFolderItem.textContent = "新建文件夹";
+      elements.folderMenu.appendChild(newFolderItem);
+      positionFolderMenu(x, y);
+    }
+
+    function moveSelectedNotesToFolder(folderId) {
+      const noteIds = getSelectedNoteIds();
+      if (noteIds.length === 0) return;
+      folders = moveNotesToFolder(folders, folderId, noteIds);
+      currentFolderId = folderId;
+      activeId = noteIds[0] || null;
+      selectedIds.clear();
+      selectionMode = false;
+      elements.search.value = "";
+      hideFolderMenu();
+      persist();
+      render();
+    }
+
+    function moveSelectedNotesToNewFolder() {
+      const noteIds = getSelectedNoteIds();
+      if (noteIds.length === 0) return;
+      const folder = createFolder(getNextDefaultFolderName(folders), noteIds);
+      folders = [...removeNoteIdsFromFolders(folders, noteIds), folder];
+      currentFolderId = folder.id;
+      activeId = noteIds[0] || null;
+      selectedIds.clear();
+      selectionMode = false;
+      elements.search.value = "";
+      hideFolderMenu();
+      persist();
+      render();
     }
 
     function ensureNote() {
@@ -145,15 +367,21 @@
     }
 
     function renderSelectionControls() {
-      const visibleIds = getVisibleNotes().map((note) => note.id);
+      const visibleIds = [
+        ...getVisibleFolders().map((folder) => folderSelectionKey(folder.id)),
+        ...getVisibleNotes().map((note) => noteSelectionKey(note.id)),
+      ];
       const selectedIdList = [...selectedIds];
       const selectedVisibleCount = visibleIds.filter((id) => selectedIds.has(id)).length;
       const allVisibleSelected = areAllSelected(visibleIds, selectedIdList);
+      const selectedNotes = selectedNoteIds(selectedIdList);
 
       elements.multiSelectButton.textContent = getMultiSelectLabel();
       elements.multiSelectButton.classList.toggle("active", selectionMode);
       elements.selectAllButton.disabled = visibleIds.length === 0;
       elements.selectAllButton.textContent = allVisibleSelected ? "取消全选" : "全选";
+      elements.folderButton.textContent = selectedNotes.length > 0 ? "存入文件夹" : "新建文件夹";
+      elements.deleteSelectedButton.disabled = selectedIds.size === 0;
       elements.selectionCount.textContent = selectionMode
         ? `已选 ${selectedIds.size} 项`
         : "已选 0 项";
@@ -163,13 +391,61 @@
     }
 
     function renderList() {
+      const visibleFolders = getVisibleFolders();
       const visibleNotes = getVisibleNotes();
       elements.list.innerHTML = "";
 
-      if (visibleNotes.length === 0) {
+      if (currentFolderId) {
+        const backItem = documentRef.createElement("li");
+        const backButton = documentRef.createElement("button");
+        const folder = getCurrentFolder();
+        const backLabel = documentRef.createElement("span");
+        const renameButton = documentRef.createElement("button");
+        backButton.type = "button";
+        backButton.className = "folder-back";
+        backButton.dataset.home = "true";
+        backLabel.textContent = `← 首页 / ${folder ? folder.name : "文件夹"}`;
+        renameButton.type = "button";
+        renameButton.className = "folder-rename";
+        renameButton.dataset.renameCurrentFolder = "true";
+        renameButton.textContent = "重命名";
+        backButton.append(backLabel, renameButton);
+        backItem.appendChild(backButton);
+        elements.list.appendChild(backItem);
+      }
+
+      visibleFolders.forEach((folder) => {
+        const item = documentRef.createElement("li");
+        const row = documentRef.createElement("div");
+        const checkbox = documentRef.createElement("input");
+        const button = documentRef.createElement("button");
+        const title = documentRef.createElement("span");
+        const meta = documentRef.createElement("span");
+        const isSelected = selectedIds.has(folderSelectionKey(folder.id));
+        row.className = `note-row${selectionMode ? " selecting" : ""}`;
+        checkbox.type = "checkbox";
+        checkbox.className = "note-check";
+        checkbox.dataset.selectFolderId = folder.id;
+        checkbox.checked = isSelected;
+        checkbox.hidden = !selectionMode;
+        checkbox.setAttribute("aria-label", `选择文件夹${folder.name}`);
+        button.type = "button";
+        button.className = `folder-item${isSelected ? " selected" : ""}`;
+        button.dataset.folderId = folder.id;
+        title.className = "folder-title";
+        meta.className = "folder-meta";
+        title.textContent = folder.name;
+        meta.textContent = `${folder.noteIds.length} 篇笔记`;
+        button.append(title, meta);
+        row.append(checkbox, button);
+        item.appendChild(row);
+        elements.list.appendChild(item);
+      });
+
+      if (visibleFolders.length === 0 && visibleNotes.length === 0) {
         const empty = documentRef.createElement("li");
         empty.className = "empty-list";
-        empty.textContent = "没有匹配的笔记";
+        empty.textContent = currentFolderId ? "这个文件夹还没有笔记" : "没有匹配的笔记";
         elements.list.appendChild(empty);
         renderSelectionControls();
         return;
@@ -182,7 +458,8 @@
         const button = documentRef.createElement("button");
         const title = documentRef.createElement("span");
         const body = documentRef.createElement("span");
-        const isSelected = selectedIds.has(note.id);
+        const noteKey = noteSelectionKey(note.id);
+        const isSelected = selectedIds.has(noteKey);
 
         row.className = `note-row${selectionMode ? " selecting" : ""}`;
         checkbox.type = "checkbox";
@@ -215,14 +492,15 @@
       const active = getActiveNote();
       elements.title.value = active?.title || "";
       elements.content.value = active?.content || "";
-      elements.deleteButton.textContent = selectionMode ? "删除所选" : "删除";
-      elements.deleteButton.disabled = selectionMode ? selectedIds.size === 0 : !active;
+      elements.deleteButton.textContent = "删除";
+      elements.deleteButton.disabled = !active;
       elements.wordCount.textContent = `${countWords(elements.content.value)} 字`;
     }
 
     function render() {
       ensureNote();
       pruneSelection();
+      syncActiveNoteToCurrentView();
       renderList();
       renderEditor();
     }
@@ -239,9 +517,35 @@
       renderEditor();
     }
 
+    function deleteSelectedItems() {
+      const selectedKeys = [...selectedIds];
+      const noteIdsToDelete = selectedNoteIds(selectedKeys);
+      const folderIdsToDelete = selectedFolderIds(selectedKeys);
+      if (noteIdsToDelete.length === 0 && folderIdsToDelete.length === 0) return;
+      notes = removeNotesByIds(notes, noteIdsToDelete);
+      folders = removeFoldersByIds(removeNoteIdsFromFolders(folders, noteIdsToDelete), folderIdsToDelete);
+      selectedIds.clear();
+      selectionMode = false;
+      if (folderIdsToDelete.includes(currentFolderId)) {
+        currentFolderId = null;
+      }
+      if (!notes.some((note) => note.id === activeId)) {
+        activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+      }
+      elements.search.value = "";
+      persist();
+      render();
+    }
+
     elements.newButton.addEventListener("click", () => {
       const note = createNote({ title: getNextDefaultTitle(notes) });
       notes = [note, ...notes];
+      if (currentFolderId) {
+        folders = folders.map((folder) => {
+          if (folder.id !== currentFolderId) return folder;
+          return { ...folder, noteIds: [note.id, ...folder.noteIds], updatedAt: note.updatedAt };
+        });
+      }
       activeId = note.id;
       selectionMode = false;
       selectedIds.clear();
@@ -252,34 +556,48 @@
     });
 
     elements.deleteButton.addEventListener("click", () => {
-      if (selectionMode) {
-        const idsToDelete = [...selectedIds];
-        if (idsToDelete.length === 0) return;
-        notes = removeNotesByIds(notes, idsToDelete);
-        selectedIds.clear();
-        selectionMode = false;
-        if (!notes.some((note) => note.id === activeId)) {
-          activeId = sortNotes(notes)[0]?.id || null;
-        }
-        elements.search.value = "";
-        persist();
-        render();
-        return;
-      }
-
       const active = getActiveNote();
       if (!active) return;
       notes = notes.filter((note) => note.id !== active.id);
-      activeId = sortNotes(notes)[0]?.id || null;
+      folders = removeNoteIdsFromFolders(folders, [active.id]);
+      activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
       elements.search.value = "";
       persist();
       render();
     });
 
+    elements.deleteSelectedButton.addEventListener("click", deleteSelectedItems);
+
     elements.list.addEventListener("click", (event) => {
+      const currentFolderRenameButton = event.target.closest("[data-rename-current-folder]");
+      if (currentFolderRenameButton) {
+        const folder = getCurrentFolder();
+        if (!folder) return;
+        const nextName = window.prompt("请输入新的文件夹名称", folder.name);
+        if (nextName === null) return;
+        const now = new Date().toISOString();
+        folders = folders.map((item) => (
+          item.id === folder.id ? { ...item, name: normalizeFolderName(nextName), updatedAt: now } : item
+        ));
+        persist();
+        render();
+        return;
+      }
+
+      const homeButton = event.target.closest("[data-home]");
+      if (homeButton) {
+        currentFolderId = null;
+        selectedIds.clear();
+        selectionMode = false;
+        elements.search.value = "";
+        activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+        render();
+        return;
+      }
+
       const checkbox = event.target.closest("[data-select-id]");
       if (checkbox) {
-        const noteId = checkbox.dataset.selectId;
+        const noteId = noteSelectionKey(checkbox.dataset.selectId);
         if (checkbox.checked) {
           selectedIds.add(noteId);
         } else {
@@ -289,10 +607,43 @@
         return;
       }
 
+      const folderCheckbox = event.target.closest("[data-select-folder-id]");
+      if (folderCheckbox) {
+        const folderId = folderSelectionKey(folderCheckbox.dataset.selectFolderId);
+        if (folderCheckbox.checked) {
+          selectedIds.add(folderId);
+        } else {
+          selectedIds.delete(folderId);
+        }
+        render();
+        return;
+      }
+
+      const folderButton = event.target.closest("[data-folder-id]");
+      if (folderButton) {
+        const folderKey = folderSelectionKey(folderButton.dataset.folderId);
+        if (selectionMode) {
+          if (selectedIds.has(folderKey)) {
+            selectedIds.delete(folderKey);
+          } else {
+            selectedIds.add(folderKey);
+          }
+          render();
+          return;
+        }
+        currentFolderId = folderButton.dataset.folderId;
+        selectedIds.clear();
+        selectionMode = false;
+        elements.search.value = "";
+        activeId = getVisibleNotes()[0]?.id || null;
+        render();
+        return;
+      }
+
       const button = event.target.closest("[data-note-id]");
       if (!button) return;
       if (selectionMode) {
-        const noteId = button.dataset.noteId;
+        const noteId = noteSelectionKey(button.dataset.noteId);
         if (selectedIds.has(noteId)) {
           selectedIds.delete(noteId);
         } else {
@@ -305,6 +656,52 @@
       render();
     });
 
+    elements.folderButton.addEventListener("click", () => {
+      const selectedNoteIdList = getSelectedNoteIds();
+      if (selectedNoteIdList.length > 0) {
+        const rect = elements.folderButton.getBoundingClientRect();
+        openFolderMenu(rect.left, rect.bottom + 6);
+        return;
+      }
+      const folder = createFolder(getNextDefaultFolderName(folders), []);
+      folders = [...folders, folder];
+      currentFolderId = folder.id;
+      selectedIds.clear();
+      selectionMode = false;
+      activeId = null;
+      elements.search.value = "";
+      persist();
+      render();
+    });
+
+    elements.folderButton.addEventListener("contextmenu", (event) => {
+      const selectedNoteIdList = getSelectedNoteIds();
+      if (selectedNoteIdList.length === 0) return;
+      event.preventDefault();
+      openFolderMenu(event.clientX, event.clientY);
+    });
+
+    elements.list.addEventListener("contextmenu", (event) => {
+      const selectedNoteIdList = getSelectedNoteIds();
+      if (selectedNoteIdList.length === 0) return;
+      if (!event.target.closest("[data-note-id]") && !event.target.closest("[data-select-id]")) return;
+      event.preventDefault();
+      openFolderMenu(event.clientX, event.clientY);
+    });
+
+    elements.folderMenu.addEventListener("click", (event) => {
+      const folderItem = event.target.closest("[data-menu-folder-id]");
+      if (folderItem) {
+        moveSelectedNotesToFolder(folderItem.dataset.menuFolderId);
+        return;
+      }
+
+      const newFolderItem = event.target.closest("[data-menu-new-folder]");
+      if (newFolderItem) {
+        moveSelectedNotesToNewFolder();
+      }
+    });
+
     elements.multiSelectButton.addEventListener("click", () => {
       selectionMode = !selectionMode;
       if (!selectionMode) {
@@ -314,7 +711,10 @@
     });
 
     elements.selectAllButton.addEventListener("click", () => {
-      const visibleIds = getVisibleNotes().map((note) => note.id);
+      const visibleIds = [
+        ...getVisibleFolders().map((folder) => folderSelectionKey(folder.id)),
+        ...getVisibleNotes().map((note) => noteSelectionKey(note.id)),
+      ];
       selectedIds = new Set(toggleAllSelection(visibleIds, [...selectedIds]));
       selectionMode = selectedIds.size > 0;
       render();
@@ -323,6 +723,11 @@
     elements.search.addEventListener("input", render);
     elements.title.addEventListener("input", () => updateActive({ title: elements.title.value }));
     elements.content.addEventListener("input", () => updateActive({ content: elements.content.value }));
+    documentRef.addEventListener("click", (event) => {
+      if (event.target === elements.folderButton || elements.folderButton.contains(event.target)) return;
+      if (event.target === elements.folderMenu || elements.folderMenu.contains(event.target)) return;
+      hideFolderMenu();
+    });
 
     render();
 
@@ -330,8 +735,14 @@
       get notes() {
         return notes;
       },
+      get folders() {
+        return folders;
+      },
       get activeId() {
         return activeId;
+      },
+      get currentFolderId() {
+        return currentFolderId;
       },
       get selectedIds() {
         return [...selectedIds];
@@ -346,16 +757,32 @@
     STORAGE_KEY,
     areAllSelected,
     countWords,
+    createFolder,
+    createFolderFromNotes,
     createInitialNote,
     createNote,
     filterNotes,
+    folderSelectionKey,
+    getLooseNotes,
+    getNextDefaultFolderName,
     getNextDefaultTitle,
+    getNextSequentialName,
     getMultiSelectLabel,
+    loadAppState,
     loadNotes,
     normalizeTitle,
+    normalizeFolderName,
+    noteSelectionKey,
     preview,
+    moveNotesToFolder,
+    removeFoldersByIds,
+    removeNoteIdsFromFolders,
     removeNotesByIds,
+    saveAppState,
     saveNotes,
+    selectedFolderIds,
+    selectedNoteIds,
+    selectionKeyId,
     sortNotes,
     toggleAllSelection,
   };

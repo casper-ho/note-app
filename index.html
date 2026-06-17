@@ -10,7 +10,10 @@
   <main class="app" aria-label="笔记软件">
     <aside class="sidebar" aria-label="笔记列表">
       <div class="sidebar-header">
-        <h1>小王笔记</h1>
+        <div class="brand-block">
+          <h1>小王笔记</h1>
+          <span id="selectionCount" class="selection-count">已选 0 项</span>
+        </div>
         <button id="newNoteButton" class="icon-button" type="button" title="新建笔记" aria-label="新建笔记">+</button>
       </div>
       <label class="search">
@@ -20,7 +23,8 @@
       <div class="selection-toolbar" aria-label="批量选择工具">
         <button id="multiSelectButton" class="toolbar-button" type="button">多选</button>
         <button id="selectAllButton" class="toolbar-button" type="button" disabled>全选</button>
-        <span id="selectionCount" class="selection-count">已选 0 项</span>
+        <button id="folderButton" class="toolbar-button wide" type="button">新建文件夹</button>
+        <button id="deleteSelectedButton" class="toolbar-button danger wide" type="button" disabled>删除所选</button>
       </div>
       <ul id="noteList" class="note-list" aria-label="全部笔记"></ul>
     </aside>
@@ -37,6 +41,7 @@
       </div>
     </section>
   </main>
+  <div id="folderMenu" class="folder-menu" role="menu" aria-label="选择文件夹" hidden></div>
 
   <script src="app.js"></script>
 </body>

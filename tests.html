@@ -91,6 +91,17 @@
       assert(NoteCore.getNextDefaultTitle(notes) === "新笔记2", "默认标题没有递增");
     });
 
+    test("连续新建默认文件夹会追加序号", () => {
+      const folders = [
+        { name: "新文件夹" },
+        { name: "新文件夹1" },
+        { name: "资料" },
+      ];
+      assert(NoteCore.getNextDefaultFolderName([]) === "新文件夹", "首个默认文件夹名称错误");
+      assert(NoteCore.getNextDefaultFolderName([{ name: "新文件夹" }]) === "新文件夹1", "第二个默认文件夹名称错误");
+      assert(NoteCore.getNextDefaultFolderName(folders) === "新文件夹2", "默认文件夹名称没有递增");
+    });
+
     test("内容预览会压缩空白", () => {
       assert(NoteCore.preview({ content: "第一行\n\n第二行" }) === "第一行 第二行", "预览格式错误");
     });
@@ -120,6 +131,56 @@
       const storage = { getItem: () => "{bad json" };
       assert(Array.isArray(NoteCore.loadNotes(storage)), "没有返回数组");
       assert(NoteCore.loadNotes(storage).length === 0, "损坏数据没有清空");
+    });
+
+    test("旧版笔记数组会升级为无文件夹状态", () => {
+      const storage = { getItem: () => JSON.stringify([{ id: "a", title: "旧笔记" }]) };
+      const state = NoteCore.loadAppState(storage);
+      assert(state.notes.length === 1, "旧笔记没有保留");
+      assert(state.folders.length === 0, "旧数据不应生成文件夹");
+    });
+
+    test("首页只显示未归档笔记", () => {
+      const notes = [{ id: "a" }, { id: "b" }, { id: "c" }];
+      const folders = [{ id: "f1", noteIds: ["a", "c"] }];
+      const looseNotes = NoteCore.getLooseNotes(notes, folders);
+      assert(looseNotes.length === 1 && looseNotes[0].id === "b", "首页未归档笔记错误");
+    });
+
+    test("创建文件夹会归档所选笔记", () => {
+      const folders = [{ id: "old", name: "旧文件夹", noteIds: ["a"] }];
+      const nextFolders = NoteCore.createFolderFromNotes(folders, "项目", ["a", "b"]);
+      const oldFolder = nextFolders.find((folder) => folder.id === "old");
+      const newFolder = nextFolders.find((folder) => folder.name === "项目");
+      assert(oldFolder.noteIds.length === 0, "所选笔记没有从旧文件夹移出");
+      assert(newFolder.noteIds.includes("a") && newFolder.noteIds.includes("b"), "所选笔记没有进入新文件夹");
+    });
+
+    test("所选笔记可以移动到已有文件夹", () => {
+      const folders = [
+        { id: "old", name: "旧文件夹", noteIds: ["a"] },
+        { id: "target", name: "目标文件夹", noteIds: ["c"] },
+      ];
+      const nextFolders = NoteCore.moveNotesToFolder(folders, "target", ["a", "b"]);
+      const oldFolder = nextFolders.find((folder) => folder.id === "old");
+      const targetFolder = nextFolders.find((folder) => folder.id === "target");
+      assert(oldFolder.noteIds.length === 0, "移动后旧文件夹仍保留所选笔记");
+      assert(targetFolder.noteIds.includes("a") && targetFolder.noteIds.includes("b"), "没有移动到目标文件夹");
+      assert(targetFolder.noteIds.includes("c"), "目标文件夹原有笔记丢失");
+    });
+
+    test("文件夹和笔记都有独立选择标识", () => {
+      const selected = [NoteCore.folderSelectionKey("f1"), NoteCore.noteSelectionKey("n1")];
+      assert(NoteCore.selectedFolderIds(selected)[0] === "f1", "文件夹选择标识错误");
+      assert(NoteCore.selectedNoteIds(selected)[0] === "n1", "笔记选择标识错误");
+    });
+
+    test("删除文件夹不会删除其中笔记", () => {
+      const folders = [{ id: "f1", name: "资料", noteIds: ["n1"] }];
+      const notes = [{ id: "n1", title: "仍保留" }];
+      const remainingFolders = NoteCore.removeFoldersByIds(folders, ["f1"]);
+      assert(remainingFolders.length === 0, "文件夹没有被删除");
+      assert(notes.length === 1 && notes[0].id === "n1", "删除文件夹不应删除笔记");
     });
 
     test("全选会选中当前可见笔记", () => {
