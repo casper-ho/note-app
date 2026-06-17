@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>笔记测试</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f7f7f4;
+      color: #182019;
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    #results {
+      display: grid;
+      gap: 8px;
+      max-width: 760px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pass,
+    .fail {
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      border: 1px solid #d8ded2;
+    }
+
+    .pass {
+      color: #206b5f;
+    }
+
+    .fail {
+      color: #a33b35;
+    }
+  </style>
+</head>
+<body>
+  <h1>笔记软件测试</h1>
+  <ul id="results"></ul>
+
+  <script>
+    window.crypto = window.crypto || {};
+    window.crypto.randomUUID = window.crypto.randomUUID || (() => "test-id-" + Math.random());
+  </script>
+  <script src="app.js"></script>
+  <script>
+    const results = document.getElementById("results");
+    const tests = [];
+
+    function test(name, fn) {
+      tests.push({ name, fn });
+    }
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message);
+    }
+
+    function renderResult(name, passed, error) {
+      const item = document.createElement("li");
+      item.className = passed ? "pass" : "fail";
+      item.textContent = passed ? `通过：${name}` : `失败：${name} - ${error.message}`;
+      results.appendChild(item);
+    }
+
+    test("空标题显示为无标题笔记", () => {
+      assert(NoteCore.normalizeTitle({ title: "   " }) === "无标题笔记", "空标题没有回退");
+    });
+
+    test("首篇笔记默认名称为新笔记", () => {
+      assert(NoteCore.createInitialNote().title === "新笔记", "首篇笔记默认名称错误");
+    });
+
+    test("连续新建默认笔记会追加序号", () => {
+      const notes = [
+        { title: "新笔记" },
+        { title: "新笔记1" },
+        { title: "会议记录" },
+      ];
+      assert(NoteCore.getNextDefaultTitle([]) === "新笔记", "首个默认标题错误");
+      assert(NoteCore.getNextDefaultTitle([{ title: "新笔记" }]) === "新笔记1", "第二个默认标题错误");
+      assert(NoteCore.getNextDefaultTitle(notes) === "新笔记2", "默认标题没有递增");
+    });
+
+    test("内容预览会压缩空白", () => {
+      assert(NoteCore.preview({ content: "第一行\n\n第二行" }) === "第一行 第二行", "预览格式错误");
+    });
+
+    test("按更新时间倒序排序", () => {
+      const notes = [
+        { id: "a", updatedAt: "2026-01-01T00:00:00.000Z" },
+        { id: "b", updatedAt: "2026-01-02T00:00:00.000Z" },
+      ];
+      assert(NoteCore.sortNotes(notes)[0].id === "b", "最新笔记没有排在前面");
+    });
+
+    test("搜索会匹配标题和正文", () => {
+      const notes = [
+        { title: "购物", content: "牛奶", updatedAt: "2026-01-01T00:00:00.000Z" },
+        { title: "工作", content: "会议纪要", updatedAt: "2026-01-02T00:00:00.000Z" },
+      ];
+      assert(NoteCore.filterNotes(notes, "会议").length === 1, "正文搜索失败");
+      assert(NoteCore.filterNotes(notes, "购物").length === 1, "标题搜索失败");
+    });
+
+    test("字数统计同时支持中文和英文单词", () => {
+      assert(NoteCore.countWords("今天 write notes") === 4, "字数统计结果错误");
+    });
+
+    test("损坏的存储数据会返回空列表", () => {
+      const storage = { getItem: () => "{bad json" };
+      assert(Array.isArray(NoteCore.loadNotes(storage)), "没有返回数组");
+      assert(NoteCore.loadNotes(storage).length === 0, "损坏数据没有清空");
+    });
+
+    test("全选会选中当前可见笔记", () => {
+      const selected = NoteCore.toggleAllSelection(["a", "b"], []);
+      assert(selected.includes("a") && selected.includes("b"), "没有选中全部可见笔记");
+      assert(NoteCore.areAllSelected(["a", "b"], selected), "全选状态判断失败");
+    });
+
+    test("全选无需依赖多选即可计算选中", () => {
+      const selected = NoteCore.toggleAllSelection(["a"], []);
+      assert(selected.length === 1 && selected[0] === "a", "全选不能作为独立操作");
+    });
+
+    test("再次全选会取消当前可见笔记", () => {
+      const selected = NoteCore.toggleAllSelection(["a", "b"], ["a", "b", "c"]);
+      assert(!selected.includes("a") && !selected.includes("b"), "没有取消可见笔记");
+      assert(selected.includes("c"), "不应取消不可见笔记");
+    });
+
+    test("批量删除会移除所选笔记", () => {
+      const notes = [
+        { id: "a", title: "A" },
+        { id: "b", title: "B" },
+        { id: "c", title: "C" },
+      ];
+      const remaining = NoteCore.removeNotesByIds(notes, ["a", "c"]);
+      assert(remaining.length === 1, "剩余数量错误");
+      assert(remaining[0].id === "b", "删除结果错误");
+    });
+
+    test("多选按钮文案保持可见", () => {
+      assert(NoteCore.getMultiSelectLabel() === "多选", "多选按钮文案不应消失或改变");
+    });
+
+    tests.forEach(({ name, fn }) => {
+      try {
+        fn();
+        renderResult(name, true);
+      } catch (error) {
+        renderResult(name, false, error);
+      }
+    });
+  </script>
+</body>
+</html>
