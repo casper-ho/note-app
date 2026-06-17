@@ -2,6 +2,8 @@
   const STORAGE_KEY = "plain-notes:v1";
   const THEME_KEY = "plain-notes-theme:v1";
   const NOTES_API = "/api/notes";
+  const TRASH_FOLDER_ID = "__recently_deleted__";
+  const TRASH_FOLDER_NAME = "最近删除";
   const NOTE_SELECTION_PREFIX = "note:";
   const FOLDER_SELECTION_PREFIX = "folder:";
 
@@ -196,14 +198,18 @@
     try {
       const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "[]");
       if (Array.isArray(parsed)) {
-        return { notes: parsed, folders: [] };
+        return { notes: parsed, folders: [], trash: { noteIds: [], folders: [] } };
       }
       return {
         notes: Array.isArray(parsed.notes) ? parsed.notes : [],
         folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+        trash: {
+          noteIds: Array.isArray(parsed.trash?.noteIds) ? parsed.trash.noteIds : [],
+          folders: Array.isArray(parsed.trash?.folders) ? parsed.trash.folders : [],
+        },
       };
     } catch {
-      return { notes: [], folders: [] };
+      return { notes: [], folders: [], trash: { noteIds: [], folders: [] } };
     }
   }
 
@@ -309,6 +315,7 @@
     const initialState = loadAppState(storage);
     let notes = initialState.notes;
     let folders = initialState.folders;
+    let trash = initialState.trash;
     let activeId = notes[0]?.id || null;
     let currentFolderId = null;
     let selectionMode = false;
@@ -343,7 +350,7 @@
     }
 
     function persist() {
-      saveAppState(storage, { notes: usingApi ? [] : notes, folders });
+      saveAppState(storage, { notes: usingApi ? [] : notes, folders, trash });
       elements.status.textContent = "已保存";
     }
 
@@ -361,7 +368,7 @@
         }
 
         notes = remoteNotes;
-        activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+        activeId = getVisibleNotes()[0]?.id || sortNotes(getAvailableNotes())[0]?.id || null;
         persist();
       } catch (error) {
         usingApi = false;
@@ -379,15 +386,105 @@
       return notes.find((note) => note.id === activeId) || null;
     }
 
+    function normalizeTrashState(nextTrash) {
+      return {
+        noteIds: [...new Set(nextTrash.noteIds || [])],
+        folders: nextTrash.folders || [],
+      };
+    }
+
+    function setTrash(nextTrash) {
+      trash = normalizeTrashState(nextTrash);
+    }
+
+    function getDeletedNoteIds() {
+      return new Set([
+        ...trash.noteIds,
+        ...trash.folders.flatMap((folder) => folder.noteIds),
+      ]);
+    }
+
+    function getAvailableNotes() {
+      const deletedNoteIds = getDeletedNoteIds();
+      return notes.filter((note) => !deletedNoteIds.has(note.id));
+    }
+
+    function isTrashRoot() {
+      return currentFolderId === TRASH_FOLDER_ID;
+    }
+
+    function isDeletedFolder(folderId) {
+      return trash.folders.some((folder) => folder.id === folderId);
+    }
+
+    function isTrashContext() {
+      return isTrashRoot() || isDeletedFolder(currentFolderId);
+    }
+
+    function getNotesForFolders(folderIds) {
+      const folderIdSet = new Set(folderIds);
+      return [...folders, ...trash.folders]
+        .filter((folder) => folderIdSet.has(folder.id))
+        .flatMap((folder) => folder.noteIds);
+    }
+
+    function softDeleteItems(noteIdsToDelete, folderIdsToDelete) {
+      const now = new Date().toISOString();
+      const folderIdSet = new Set(folderIdsToDelete);
+      const foldersToTrash = folders
+        .filter((folder) => folderIdSet.has(folder.id))
+        .map((folder) => ({ ...folder, updatedAt: now }));
+      const folderNoteIds = foldersToTrash.flatMap((folder) => folder.noteIds);
+      const noteIds = noteIdsToDelete.filter((id) => !folderNoteIds.includes(id));
+
+      setTrash({
+        noteIds: [...trash.noteIds, ...noteIds],
+        folders: [...trash.folders, ...foldersToTrash],
+      });
+      folders = removeFoldersByIds(removeNoteIdsFromFolders(folders, noteIds), folderIdsToDelete);
+    }
+
+    async function permanentlyDeleteItems(noteIdsToDelete, folderIdsToDelete) {
+      const folderNoteIds = getNotesForFolders(folderIdsToDelete);
+      const allNoteIdsToDelete = [...new Set([...noteIdsToDelete, ...folderNoteIds])];
+      if (usingApi && allNoteIdsToDelete.length > 0) {
+        try {
+          await Promise.all(allNoteIdsToDelete.map((id) => deleteNoteFromApi(id)));
+        } catch (error) {
+          elements.status.textContent = "删除失败";
+          return false;
+        }
+      }
+      notes = removeNotesByIds(notes, allNoteIdsToDelete);
+      folders = removeNoteIdsFromFolders(folders, allNoteIdsToDelete);
+      setTrash({
+        noteIds: trash.noteIds.filter((id) => !allNoteIdsToDelete.includes(id)),
+        folders: removeFoldersByIds(removeNoteIdsFromFolders(trash.folders, allNoteIdsToDelete), folderIdsToDelete),
+      });
+      return true;
+    }
+
     function getVisibleNotes() {
-      const currentFolder = getCurrentFolder();
-      const baseNotes = currentFolder
-        ? notes.filter((note) => currentFolder.noteIds.includes(note.id))
-        : getLooseNotes(notes, folders);
+      const currentFolder = getCurrentFolderFromAnyList();
+      let baseNotes;
+      if (isTrashRoot()) {
+        const deletedNoteIds = new Set(trash.noteIds);
+        baseNotes = notes.filter((note) => deletedNoteIds.has(note.id));
+      } else if (currentFolder) {
+        baseNotes = notes.filter((note) => currentFolder.noteIds.includes(note.id));
+      } else {
+        baseNotes = getLooseNotes(getAvailableNotes(), folders);
+      }
       return filterNotes(baseNotes, elements.search.value);
     }
 
     function getVisibleFolders() {
+      if (isTrashRoot()) {
+        const keyword = elements.search.value.trim().toLowerCase();
+        const sortedTrashFolders = [...trash.folders].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        if (!keyword) return sortedTrashFolders;
+        return sortedTrashFolders.filter((folder) => folder.name.toLowerCase().includes(keyword));
+      }
       if (currentFolderId) return [];
       const keyword = elements.search.value.trim().toLowerCase();
       const sortedFolders = [...folders].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -396,12 +493,20 @@
     }
 
     function getCurrentFolder() {
+      if (isTrashRoot()) return null;
       return folders.find((folder) => folder.id === currentFolderId) || null;
+    }
+
+    function getCurrentFolderFromAnyList() {
+      if (isTrashRoot()) return null;
+      return folders.find((folder) => folder.id === currentFolderId)
+        || trash.folders.find((folder) => folder.id === currentFolderId)
+        || null;
     }
 
     function pruneSelection() {
       const noteIds = new Set(notes.map((note) => note.id));
-      const folderIds = new Set(folders.map((folder) => folder.id));
+      const folderIds = new Set([...folders, ...trash.folders].map((folder) => folder.id));
       selectedIds = new Set([...selectedIds].filter((key) => {
         if (key.startsWith(NOTE_SELECTION_PREFIX)) return noteIds.has(selectionKeyId(key));
         if (key.startsWith(FOLDER_SELECTION_PREFIX)) return folderIds.has(selectionKeyId(key));
@@ -519,7 +624,9 @@
       elements.selectAllButton.textContent = allVisibleSelected ? "取消全选" : "全选";
       elements.folderButton.title = selectedNotes.length > 0 ? "存入文件夹" : "新建文件夹";
       elements.folderButton.setAttribute("aria-label", elements.folderButton.title);
+      elements.folderButton.disabled = isTrashContext();
       elements.deleteSelectedButton.disabled = selectedIds.size === 0;
+      elements.deleteSelectedButton.textContent = isTrashContext() ? "永久删除" : "删除所选";
       elements.selectionCount.hidden = selectedIds.size === 0;
       elements.selectionCount.textContent = `已选 ${selectedIds.size} 项`;
       elements.selectionCount.title = selectedIds.size > 0
@@ -535,17 +642,19 @@
       if (currentFolderId) {
         const backItem = documentRef.createElement("li");
         const backButton = documentRef.createElement("button");
-        const folder = getCurrentFolder();
+        const folder = getCurrentFolderFromAnyList();
         const backLabel = documentRef.createElement("span");
         const renameButton = documentRef.createElement("button");
         backButton.type = "button";
         backButton.className = "folder-back";
         backButton.dataset.home = "true";
-        backLabel.textContent = `← 首页 / ${folder ? folder.name : "文件夹"}`;
+        const parentName = isDeletedFolder(currentFolderId) ? TRASH_FOLDER_NAME : "首页";
+        backLabel.textContent = `← ${parentName} / ${folder ? folder.name : TRASH_FOLDER_NAME}`;
         renameButton.type = "button";
         renameButton.className = "folder-rename";
         renameButton.dataset.renameCurrentFolder = "true";
         renameButton.textContent = "重命名";
+        renameButton.hidden = isTrashRoot() || isTrashContext();
         backButton.append(backLabel, renameButton);
         backItem.appendChild(backButton);
         elements.list.appendChild(backItem);
@@ -582,10 +691,10 @@
       if (visibleFolders.length === 0 && visibleNotes.length === 0) {
         const empty = documentRef.createElement("li");
         empty.className = "empty-list";
-        empty.textContent = currentFolderId ? "这个文件夹还没有笔记" : "没有匹配的笔记";
+        empty.textContent = isTrashRoot()
+          ? "最近删除中没有内容"
+          : currentFolderId ? "这个文件夹还没有笔记" : "没有匹配的笔记";
         elements.list.appendChild(empty);
-        renderSelectionControls();
-        return;
       }
 
       visibleNotes.forEach((note) => {
@@ -622,6 +731,25 @@
         item.appendChild(row);
         elements.list.appendChild(item);
       });
+
+      if (!currentFolderId) {
+        const item = documentRef.createElement("li");
+        const button = documentRef.createElement("button");
+        const title = documentRef.createElement("span");
+        const meta = documentRef.createElement("span");
+        const trashCount = trash.noteIds.length + trash.folders.length;
+        item.className = "trash-folder-row";
+        button.type = "button";
+        button.className = "folder-item trash-folder";
+        button.dataset.trashFolder = "true";
+        title.className = "folder-title";
+        meta.className = "folder-meta";
+        title.textContent = TRASH_FOLDER_NAME;
+        meta.textContent = `${trashCount} 项`;
+        button.append(title, meta);
+        item.appendChild(button);
+        elements.list.appendChild(item);
+      }
       renderSelectionControls();
     }
 
@@ -629,7 +757,7 @@
       const active = getActiveNote();
       elements.title.value = active?.title || "";
       elements.content.value = active?.content || "";
-      elements.deleteButton.textContent = "删除";
+      elements.deleteButton.textContent = isTrashContext() ? "永久删除" : "删除";
       elements.deleteButton.disabled = !active;
       elements.wordCount.textContent = `${countWords(elements.content.value)} 字`;
     }
@@ -672,23 +800,19 @@
       const noteIdsToDelete = selectedNoteIds(selectedKeys);
       const folderIdsToDelete = selectedFolderIds(selectedKeys);
       if (noteIdsToDelete.length === 0 && folderIdsToDelete.length === 0) return;
-      if (usingApi && noteIdsToDelete.length > 0) {
-        try {
-          await Promise.all(noteIdsToDelete.map((id) => deleteNoteFromApi(id)));
-        } catch (error) {
-          elements.status.textContent = "删除失败";
-          return;
-        }
+      if (isTrashContext()) {
+        const deleted = await permanentlyDeleteItems(noteIdsToDelete, folderIdsToDelete);
+        if (!deleted) return;
+      } else {
+        softDeleteItems(noteIdsToDelete, folderIdsToDelete);
       }
-      notes = removeNotesByIds(notes, noteIdsToDelete);
-      folders = removeFoldersByIds(removeNoteIdsFromFolders(folders, noteIdsToDelete), folderIdsToDelete);
       selectedIds.clear();
       selectionMode = false;
       if (folderIdsToDelete.includes(currentFolderId)) {
-        currentFolderId = null;
+        currentFolderId = isTrashContext() ? TRASH_FOLDER_ID : null;
       }
       if (!notes.some((note) => note.id === activeId)) {
-        activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+        activeId = getVisibleNotes()[0]?.id || sortNotes(getAvailableNotes())[0]?.id || null;
       }
       elements.search.value = "";
       persist();
@@ -696,6 +820,9 @@
     }
 
     elements.newButton.addEventListener("click", async () => {
+      if (isTrashContext()) {
+        currentFolderId = null;
+      }
       let note = createNote({ title: getNextDefaultTitle(notes) });
       if (usingApi) {
         try {
@@ -724,17 +851,13 @@
     elements.deleteButton.addEventListener("click", async () => {
       const active = getActiveNote();
       if (!active) return;
-      if (usingApi) {
-        try {
-          await deleteNoteFromApi(active.id);
-        } catch (error) {
-          elements.status.textContent = "删除失败";
-          return;
-        }
+      if (isTrashContext()) {
+        const deleted = await permanentlyDeleteItems([active.id], []);
+        if (!deleted) return;
+      } else {
+        softDeleteItems([active.id], []);
       }
-      notes = notes.filter((note) => note.id !== active.id);
-      folders = removeNoteIdsFromFolders(folders, [active.id]);
-      activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+      activeId = getVisibleNotes()[0]?.id || sortNotes(getAvailableNotes())[0]?.id || null;
       elements.search.value = "";
       persist();
       render();
@@ -743,6 +866,17 @@
     elements.deleteSelectedButton.addEventListener("click", deleteSelectedItems);
 
     elements.list.addEventListener("click", (event) => {
+      const trashButton = event.target.closest("[data-trash-folder]");
+      if (trashButton) {
+        currentFolderId = TRASH_FOLDER_ID;
+        selectedIds.clear();
+        selectionMode = false;
+        elements.search.value = "";
+        activeId = getVisibleNotes()[0]?.id || null;
+        render();
+        return;
+      }
+
       const currentFolderRenameButton = event.target.closest("[data-rename-current-folder]");
       if (currentFolderRenameButton) {
         const folder = getCurrentFolder();
@@ -760,7 +894,7 @@
 
       const homeButton = event.target.closest("[data-home]");
       if (homeButton) {
-        currentFolderId = null;
+        currentFolderId = isDeletedFolder(currentFolderId) ? TRASH_FOLDER_ID : null;
         selectedIds.clear();
         selectionMode = false;
         elements.search.value = "";
@@ -934,6 +1068,9 @@
       },
       get folders() {
         return folders;
+      },
+      get trash() {
+        return trash;
       },
       get activeId() {
         return activeId;
