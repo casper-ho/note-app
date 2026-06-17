@@ -13,6 +13,7 @@ const {
   listNotes,
   listNotesForUser,
   updateNote,
+  updateUsername,
 } = require("./db");
 
 const app = express();
@@ -121,6 +122,28 @@ app.get("/api/me", (req, res) => {
     return;
   }
   res.json({ user: req.user });
+});
+
+app.put("/api/me", async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    const username = String(req.body.username || "").trim();
+    if (username.length < 3) {
+      res.status(400).json({ error: "Username is too short" });
+      return;
+    }
+    const user = await updateUsername(req.user.id, username);
+    res.json({ user });
+  } catch (error) {
+    if (error.code === "SQLITE_CONSTRAINT") {
+      res.status(409).json({ error: "Username already exists" });
+      return;
+    }
+    next(error);
+  }
 });
 
 app.get("/api/notes", async (req, res, next) => {

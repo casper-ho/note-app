@@ -259,6 +259,14 @@
     return payload.user || null;
   }
 
+  async function updateCurrentUserInApi(username) {
+    const payload = await requestJson("/api/me", {
+      method: "PUT",
+      body: JSON.stringify({ username }),
+    });
+    return payload.user || null;
+  }
+
   async function createNoteInApi(note) {
     const payload = await requestJson(NOTES_API, {
       method: "POST",
@@ -293,6 +301,9 @@
       deleteSelectedButton: documentRef.getElementById("deleteSelectedButton"),
       folderMenu: documentRef.getElementById("folderMenu"),
       selectionCount: documentRef.getElementById("selectionCount"),
+      userMenuButton: documentRef.getElementById("userMenuButton"),
+      userMenu: documentRef.getElementById("userMenu"),
+      renameUserButton: documentRef.getElementById("renameUserButton"),
       usernameLabel: documentRef.getElementById("usernameLabel"),
       search: documentRef.getElementById("searchInput"),
       title: documentRef.getElementById("titleInput"),
@@ -312,17 +323,31 @@
     let selectedIds = new Set();
     let usingApi = false;
     let initialized = false;
+    let currentUser = null;
 
     elements.themeSelect.value = applyTheme(documentRef, loadTheme(storage));
 
     async function initializeUser() {
       if (!elements.usernameLabel) return;
       try {
-        const user = await loadCurrentUserFromApi();
-        elements.usernameLabel.textContent = user?.username || "用户";
+        currentUser = await loadCurrentUserFromApi();
+        elements.usernameLabel.textContent = currentUser?.username || "用户";
       } catch {
         elements.usernameLabel.textContent = "用户";
       }
+    }
+
+    function hideUserMenu() {
+      if (!elements.userMenu || !elements.userMenuButton) return;
+      elements.userMenu.hidden = true;
+      elements.userMenuButton.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleUserMenu() {
+      if (!elements.userMenu || !elements.userMenuButton) return;
+      const nextOpen = elements.userMenu.hidden;
+      elements.userMenu.hidden = !nextOpen;
+      elements.userMenuButton.setAttribute("aria-expanded", String(nextOpen));
     }
 
     function persist() {
@@ -879,9 +904,32 @@
     elements.search.addEventListener("input", render);
     elements.title.addEventListener("input", () => updateActive({ title: elements.title.value }));
     elements.content.addEventListener("input", () => updateActive({ content: elements.content.value }));
+    elements.userMenuButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      hideFolderMenu();
+      toggleUserMenu();
+    });
+    elements.renameUserButton.addEventListener("click", async () => {
+      const currentName = currentUser?.username || elements.usernameLabel.textContent || "";
+      const nextName = window.prompt("请输入新的用户名", currentName);
+      if (nextName === null) return;
+      const username = nextName.trim();
+      if (username.length < 3) {
+        window.alert("用户名至少需要 3 个字符");
+        return;
+      }
+      try {
+        currentUser = await updateCurrentUserInApi(username);
+        elements.usernameLabel.textContent = currentUser?.username || username;
+        hideUserMenu();
+      } catch (error) {
+        window.alert("用户名修改失败，请检查是否已被占用");
+      }
+    });
     elements.themeSelect.addEventListener("change", () => {
       const nextTheme = applyTheme(documentRef, elements.themeSelect.value);
       saveTheme(storage, nextTheme);
+      hideUserMenu();
     });
     elements.logoutButton.addEventListener("click", async () => {
       try {
@@ -893,7 +941,10 @@
     documentRef.addEventListener("click", (event) => {
       if (event.target === elements.folderButton || elements.folderButton.contains(event.target)) return;
       if (event.target === elements.folderMenu || elements.folderMenu.contains(event.target)) return;
+      if (event.target === elements.userMenuButton || elements.userMenuButton.contains(event.target)) return;
+      if (event.target === elements.userMenu || elements.userMenu.contains(event.target)) return;
       hideFolderMenu();
+      hideUserMenu();
     });
 
     render();

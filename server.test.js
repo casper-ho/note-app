@@ -56,6 +56,30 @@ async function run() {
     assert.strictEqual(response.status, 201);
     const bobCookie = sessionCookie(response);
 
+    response = await request(baseUrl, "/api/me", {
+      method: "PUT",
+      body: JSON.stringify({ username: "guest" }),
+    });
+    assert.strictEqual(response.status, 401);
+
+    response = await requestWithCookie(baseUrl, "/api/me", aliceCookie, {
+      method: "PUT",
+      body: JSON.stringify({ username: "alice2" }),
+    });
+    assert.strictEqual(response.status, 200);
+    let userPayload = await response.json();
+    assert.strictEqual(userPayload.user.username, "alice2");
+
+    response = await requestWithCookie(baseUrl, "/api/me", aliceCookie, {
+      method: "PUT",
+      body: JSON.stringify({ username: "bob" }),
+    });
+    assert.strictEqual(response.status, 409);
+
+    response = await requestWithCookie(baseUrl, "/api/me", aliceCookie);
+    userPayload = await response.json();
+    assert.strictEqual(userPayload.user.username, "alice2");
+
     response = await requestWithCookie(baseUrl, "/api/notes", aliceCookie);
     assert.strictEqual(response.status, 200);
     assert.deepStrictEqual(await response.json(), { notes: [] });

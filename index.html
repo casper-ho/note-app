@@ -14,9 +14,22 @@
           <h1>小王笔记</h1>
           <span id="selectionCount" class="selection-count">已选 0 项</span>
         </div>
-        <div class="avatar-slot" aria-label="当前用户">
-          <img id="userAvatar" class="user-avatar" src="432cc97d32fca7836bdbb3ec8a5ad25.png" alt="用户头像">
-          <span id="usernameLabel" class="username-label">用户</span>
+        <div class="user-panel">
+          <button id="userMenuButton" class="avatar-button" type="button" aria-haspopup="menu" aria-expanded="false">
+            <img id="userAvatar" class="user-avatar" src="432cc97d32fca7836bdbb3ec8a5ad25.png" alt="用户头像">
+            <span id="usernameLabel" class="username-label">用户</span>
+          </button>
+          <div id="userMenu" class="user-menu" role="menu" hidden>
+            <button id="renameUserButton" class="user-menu-item" type="button">更改用户名</button>
+            <label class="user-menu-field" for="themeSelect">
+              <span>更改主题</span>
+              <select id="themeSelect" aria-label="选择主题">
+                <option value="light">浅色</option>
+                <option value="dark">深色</option>
+              </select>
+            </label>
+            <button id="logoutButton" class="user-menu-item danger" type="button">退出登录</button>
+          </div>
         </div>
       </div>
       <label class="search">
@@ -33,14 +46,6 @@
         <button id="newNoteButton" class="icon-button toolbar-icon-button" type="button" title="新建笔记" aria-label="新建笔记">+</button>
       </div>
       <ul id="noteList" class="note-list" aria-label="全部笔记"></ul>
-      <div class="theme-switcher" aria-label="主题切换">
-        <label for="themeSelect">主题</label>
-        <select id="themeSelect" aria-label="选择主题">
-          <option value="light">浅色</option>
-          <option value="dark">深色</option>
-        </select>
-        <button id="logoutButton" class="logout-button" type="button">退出登录</button>
-      </div>
     </aside>
 
     <section class="editor" aria-label="笔记内容">

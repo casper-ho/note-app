@@ -188,6 +188,11 @@ async function getUserById(id) {
   return row ? { id: row.id, username: row.username, createdAt: row.created_at } : null;
 }
 
+async function updateUsername(id, username) {
+  await run("UPDATE users SET username = ? WHERE id = ?", [username, id]);
+  return getUserById(id);
+}
+
 async function authenticateUser(username, password) {
   const row = await getUserByUsername(username);
   if (!row || !verifyPassword(password, row)) return null;
@@ -249,4 +254,5 @@ module.exports = {
   listNotes,
   listNotesForUser,
   updateNote,
+  updateUsername,
 };
