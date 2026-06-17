@@ -175,7 +175,7 @@ textarea {
 
 .selection-toolbar {
   display: grid;
-  grid-template-columns: auto auto auto auto;
+  grid-template-columns: auto auto auto auto auto;
   align-items: center;
   justify-content: start;
   gap: 6px;
