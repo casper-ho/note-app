@@ -259,14 +259,6 @@
     return payload.user || null;
   }
 
-  async function updateCurrentUserInApi(username) {
-    const payload = await requestJson("/api/me", {
-      method: "PUT",
-      body: JSON.stringify({ username }),
-    });
-    return payload.user || null;
-  }
-
   async function createNoteInApi(note) {
     const payload = await requestJson(NOTES_API, {
       method: "POST",
@@ -909,21 +901,7 @@
       toggleUserMenu();
     });
     elements.renameUserButton.addEventListener("click", async () => {
-      const currentName = currentUser?.username || elements.usernameLabel.textContent || "";
-      const nextName = window.prompt("请输入新的用户名", currentName);
-      if (nextName === null) return;
-      const username = nextName.trim();
-      if (username.length < 3) {
-        window.alert("用户名至少需要 3 个字符");
-        return;
-      }
-      try {
-        currentUser = await updateCurrentUserInApi(username);
-        elements.usernameLabel.textContent = currentUser?.username || username;
-        hideUserMenu();
-      } catch (error) {
-        window.alert("用户名修改失败，请检查是否已被占用");
-      }
+      window.location.href = "profile.html";
     });
     elements.themeSelect.addEventListener("change", () => {
       const nextTheme = applyTheme(documentRef, elements.themeSelect.value);

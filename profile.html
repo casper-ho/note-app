@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>修改用户名 - 小王笔记</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <main class="auth-panel" aria-label="修改用户名">
+    <h1>修改用户名</h1>
+    <p>输入新的用户名，保存后会同步到你的账号。</p>
+    <form id="profileForm" class="auth-form">
+      <label>
+        用户名
+        <input id="profileUsername" name="username" autocomplete="username" required minlength="3">
+      </label>
+      <button class="auth-submit" type="submit">保存</button>
+      <div id="profileMessage" class="auth-error" role="alert"></div>
+    </form>
+    <div class="auth-link"><a href="index.html">返回笔记</a></div>
+  </main>
+  <script src="profile.js"></script>
+</body>
+</html>
