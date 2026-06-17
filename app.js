@@ -1,6 +1,7 @@
 (function () {
   const STORAGE_KEY = "plain-notes:v1";
   const THEME_KEY = "plain-notes-theme:v1";
+  const NOTES_API = "/api/notes";
   const NOTE_SELECTION_PREFIX = "note:";
   const FOLDER_SELECTION_PREFIX = "folder:";
 
@@ -232,6 +233,50 @@
     return nextTheme;
   }
 
+  async function requestJson(url, options) {
+    const response = await fetch(url, {
+      headers: { "Content-Type": "application/json" },
+      ...options,
+    });
+    if (response.status === 401) {
+      window.location.href = "login.html";
+      throw new Error("Authentication required");
+    }
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status}`);
+    }
+    if (response.status === 204) return null;
+    return response.json();
+  }
+
+  async function loadNotesFromApi() {
+    const payload = await requestJson(NOTES_API);
+    return Array.isArray(payload.notes) ? payload.notes : [];
+  }
+
+  async function createNoteInApi(note) {
+    const payload = await requestJson(NOTES_API, {
+      method: "POST",
+      body: JSON.stringify(note),
+    });
+    return payload.note;
+  }
+
+  async function updateNoteInApi(note) {
+    const payload = await requestJson(`${NOTES_API}/${encodeURIComponent(note.id)}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        title: note.title,
+        content: note.content,
+      }),
+    });
+    return payload.note;
+  }
+
+  async function deleteNoteFromApi(id) {
+    await requestJson(`${NOTES_API}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
   function NotesApp(documentRef, storage) {
     const elements = {
       list: documentRef.getElementById("noteList"),
@@ -258,12 +303,42 @@
     let currentFolderId = null;
     let selectionMode = false;
     let selectedIds = new Set();
+    let usingApi = false;
+    let initialized = false;
 
     elements.themeSelect.value = applyTheme(documentRef, loadTheme(storage));
 
     function persist() {
-      saveAppState(storage, { notes, folders });
+      saveAppState(storage, { notes: usingApi ? [] : notes, folders });
       elements.status.textContent = "已保存";
+    }
+
+    async function initializeNotes() {
+      try {
+        let remoteNotes = await loadNotesFromApi();
+        usingApi = true;
+
+        if (remoteNotes.length === 0 && notes.length > 0) {
+          remoteNotes = await Promise.all(notes.map((note) => createNoteInApi(note)));
+        }
+
+        if (remoteNotes.length === 0) {
+          remoteNotes = [await createNoteInApi(createInitialNote())];
+        }
+
+        notes = remoteNotes;
+        activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+        persist();
+      } catch (error) {
+        usingApi = false;
+        if (notes.length === 0) {
+          notes = [createInitialNote()];
+          activeId = notes[0].id;
+          persist();
+        }
+      }
+      initialized = true;
+      render();
     }
 
     function getActiveNote() {
@@ -385,7 +460,9 @@
     }
 
     function ensureNote() {
+      if (!initialized) return;
       if (notes.length > 0) return;
+      if (usingApi) return;
       const note = createInitialNote();
       notes = [note];
       activeId = note.id;
@@ -532,23 +609,44 @@
       renderEditor();
     }
 
-    function updateActive(changes) {
+    async function updateActive(changes) {
       const now = new Date().toISOString();
+      let updatedNote = null;
       notes = notes.map((note) => {
         if (note.id !== activeId) return note;
-        return { ...note, ...changes, updatedAt: now };
+        updatedNote = { ...note, ...changes, updatedAt: now };
+        return updatedNote;
       });
       elements.status.textContent = "保存中...";
       persist();
       renderList();
       renderEditor();
+      if (usingApi && updatedNote) {
+        try {
+          const savedNote = await updateNoteInApi(updatedNote);
+          notes = notes.map((note) => (note.id === savedNote.id ? savedNote : note));
+          persist();
+          renderList();
+          renderEditor();
+        } catch (error) {
+          elements.status.textContent = "保存失败";
+        }
+      }
     }
 
-    function deleteSelectedItems() {
+    async function deleteSelectedItems() {
       const selectedKeys = [...selectedIds];
       const noteIdsToDelete = selectedNoteIds(selectedKeys);
       const folderIdsToDelete = selectedFolderIds(selectedKeys);
       if (noteIdsToDelete.length === 0 && folderIdsToDelete.length === 0) return;
+      if (usingApi && noteIdsToDelete.length > 0) {
+        try {
+          await Promise.all(noteIdsToDelete.map((id) => deleteNoteFromApi(id)));
+        } catch (error) {
+          elements.status.textContent = "删除失败";
+          return;
+        }
+      }
       notes = removeNotesByIds(notes, noteIdsToDelete);
       folders = removeFoldersByIds(removeNoteIdsFromFolders(folders, noteIdsToDelete), folderIdsToDelete);
       selectedIds.clear();
@@ -564,8 +662,16 @@
       render();
     }
 
-    elements.newButton.addEventListener("click", () => {
-      const note = createNote({ title: getNextDefaultTitle(notes) });
+    elements.newButton.addEventListener("click", async () => {
+      let note = createNote({ title: getNextDefaultTitle(notes) });
+      if (usingApi) {
+        try {
+          note = await createNoteInApi(note);
+        } catch (error) {
+          elements.status.textContent = "保存失败";
+          return;
+        }
+      }
       notes = [note, ...notes];
       if (currentFolderId) {
         folders = folders.map((folder) => {
@@ -582,9 +688,17 @@
       elements.title.select();
     });
 
-    elements.deleteButton.addEventListener("click", () => {
+    elements.deleteButton.addEventListener("click", async () => {
       const active = getActiveNote();
       if (!active) return;
+      if (usingApi) {
+        try {
+          await deleteNoteFromApi(active.id);
+        } catch (error) {
+          elements.status.textContent = "删除失败";
+          return;
+        }
+      }
       notes = notes.filter((note) => note.id !== active.id);
       folders = removeNoteIdsFromFolders(folders, [active.id]);
       activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
@@ -761,6 +875,7 @@
     });
 
     render();
+    initializeNotes();
 
     return {
       get notes() {
