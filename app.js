@@ -292,6 +292,7 @@
       title: documentRef.getElementById("titleInput"),
       content: documentRef.getElementById("contentInput"),
       themeSelect: documentRef.getElementById("themeSelect"),
+      logoutButton: documentRef.getElementById("logoutButton"),
       status: documentRef.getElementById("saveStatus"),
       wordCount: documentRef.getElementById("wordCount"),
     };
@@ -867,6 +868,13 @@
     elements.themeSelect.addEventListener("change", () => {
       const nextTheme = applyTheme(documentRef, elements.themeSelect.value);
       saveTheme(storage, nextTheme);
+    });
+    elements.logoutButton.addEventListener("click", async () => {
+      try {
+        await fetch("/api/logout", { method: "POST" });
+      } finally {
+        window.location.href = "login.html";
+      }
     });
     documentRef.addEventListener("click", (event) => {
       if (event.target === elements.folderButton || elements.folderButton.contains(event.target)) return;

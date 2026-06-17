@@ -546,6 +546,21 @@ textarea {
   box-shadow: 0 0 0 3px rgba(32, 107, 95, 0.16);
 }
 
+.logout-button {
+  grid-column: 1 / -1;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--danger);
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  border-color: rgba(163, 59, 53, 0.42);
+  background: var(--danger-soft);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
