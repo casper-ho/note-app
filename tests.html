@@ -133,6 +133,21 @@
       assert(NoteCore.loadNotes(storage).length === 0, "损坏数据没有清空");
     });
 
+    test("主题只支持浅色和深色", () => {
+      assert(NoteCore.normalizeTheme("dark") === "dark", "深色主题没有保留");
+      assert(NoteCore.normalizeTheme("unknown") === "light", "未知主题没有回退到浅色");
+    });
+
+    test("主题可以读取和保存", () => {
+      const storage = {
+        value: "",
+        getItem() { return this.value; },
+        setItem(key, value) { this.value = value; },
+      };
+      NoteCore.saveTheme(storage, "dark");
+      assert(NoteCore.loadTheme(storage) === "dark", "深色主题没有保存");
+    });
+
     test("旧版笔记数组会升级为无文件夹状态", () => {
       const storage = { getItem: () => JSON.stringify([{ id: "a", title: "旧笔记" }]) };
       const state = NoteCore.loadAppState(storage);

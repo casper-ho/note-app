@@ -10,6 +10,26 @@
   --accent-strong: #174d45;
   --danger: #a33b35;
   --shadow: 0 10px 30px rgba(25, 36, 29, 0.08);
+  --input-bg: #ffffff;
+  --hover-bg: rgba(255, 255, 255, 0.7);
+  --danger-soft: #fff5f3;
+}
+
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151916;
+  --panel: #1f2420;
+  --panel-soft: #171d19;
+  --line: #394239;
+  --text: #ecf2ed;
+  --muted: #a6b0a8;
+  --accent: #63b7a6;
+  --accent-strong: #8fd2c5;
+  --danger: #ee8d86;
+  --shadow: 0 12px 34px rgba(0, 0, 0, 0.32);
+  --input-bg: #252b26;
+  --hover-bg: rgba(255, 255, 255, 0.08);
+  --danger-soft: rgba(238, 141, 134, 0.12);
 }
 
 * {
@@ -105,7 +125,7 @@ textarea {
   border-radius: 8px;
   padding: 0 13px;
   outline: none;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--text);
 }
 
@@ -135,7 +155,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 10px;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--accent-strong);
   cursor: pointer;
   font-size: 13px;
@@ -146,7 +166,7 @@ textarea {
 
 .toolbar-button:hover:not(:disabled) {
   border-color: rgba(32, 107, 95, 0.4);
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--hover-bg);
 }
 
 .toolbar-button.active {
@@ -168,7 +188,7 @@ textarea {
 
 .toolbar-button.danger:disabled {
   border-color: rgba(216, 222, 210, 0.72);
-  background: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.08);
   color: rgba(163, 59, 53, 0.34);
   opacity: 0.62;
 }
@@ -183,7 +203,7 @@ textarea {
 
 .toolbar-button.danger:hover:not(:disabled) {
   border-color: rgba(163, 59, 53, 0.42);
-  background: #fff5f3;
+  background: var(--danger-soft);
 }
 
 .selection-count {
@@ -236,12 +256,12 @@ textarea {
 }
 
 .note-item:hover {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--hover-bg);
 }
 
 .note-item.active {
   border-color: var(--line);
-  background: #fff;
+  background: var(--input-bg);
   box-shadow: var(--shadow);
 }
 
@@ -257,7 +277,7 @@ textarea {
   border-radius: 8px;
   margin: 4px 0 8px;
   padding: 12px;
-  background: #fff;
+  background: var(--input-bg);
   color: inherit;
   cursor: pointer;
   text-align: left;
@@ -280,7 +300,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 6px 9px;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--accent-strong);
   cursor: pointer;
   font-size: 13px;
@@ -321,7 +341,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 6px;
-  background: #fff;
+  background: var(--input-bg);
   box-shadow: 0 18px 40px rgba(25, 36, 29, 0.18);
 }
 
@@ -341,7 +361,7 @@ textarea {
   border: 0;
   border-radius: 7px;
   padding: 9px 10px;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--text);
   cursor: pointer;
   text-align: left;
@@ -412,6 +432,7 @@ textarea {
   border-radius: 8px;
   padding: 8px 10px;
   outline: none;
+  background: var(--panel);
   color: var(--text);
   font-size: 30px;
   font-weight: 700;
@@ -423,14 +444,14 @@ textarea {
   height: 38px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--danger);
   cursor: pointer;
 }
 
 .ghost-button:hover {
   border-color: rgba(163, 59, 53, 0.5);
-  background: #fff5f3;
+  background: var(--danger-soft);
 }
 
 .content-input {
@@ -441,6 +462,7 @@ textarea {
   border-radius: 8px;
   padding: 18px;
   outline: none;
+  background: var(--panel);
   color: var(--text);
   font-size: 17px;
   line-height: 1.7;
@@ -453,6 +475,33 @@ textarea {
   padding-top: 14px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.theme-switcher {
+  display: grid;
+  grid-template-columns: auto minmax(96px, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px 18px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.theme-switcher select {
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  outline: none;
+  background: var(--input-bg);
+  color: var(--text);
+}
+
+.theme-switcher select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(32, 107, 95, 0.16);
 }
 
 .sr-only {

@@ -1,5 +1,6 @@
 (function () {
   const STORAGE_KEY = "plain-notes:v1";
+  const THEME_KEY = "plain-notes-theme:v1";
   const NOTE_SELECTION_PREFIX = "note:";
   const FOLDER_SELECTION_PREFIX = "folder:";
 
@@ -209,6 +210,28 @@
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
   }
 
+  function normalizeTheme(theme) {
+    return theme === "dark" ? "dark" : "light";
+  }
+
+  function loadTheme(storage) {
+    try {
+      return normalizeTheme(storage.getItem(THEME_KEY));
+    } catch {
+      return "light";
+    }
+  }
+
+  function saveTheme(storage, theme) {
+    storage.setItem(THEME_KEY, normalizeTheme(theme));
+  }
+
+  function applyTheme(documentRef, theme) {
+    const nextTheme = normalizeTheme(theme);
+    documentRef.body.dataset.theme = nextTheme;
+    return nextTheme;
+  }
+
   function NotesApp(documentRef, storage) {
     const elements = {
       list: documentRef.getElementById("noteList"),
@@ -223,6 +246,7 @@
       search: documentRef.getElementById("searchInput"),
       title: documentRef.getElementById("titleInput"),
       content: documentRef.getElementById("contentInput"),
+      themeSelect: documentRef.getElementById("themeSelect"),
       status: documentRef.getElementById("saveStatus"),
       wordCount: documentRef.getElementById("wordCount"),
     };
@@ -234,6 +258,8 @@
     let currentFolderId = null;
     let selectionMode = false;
     let selectedIds = new Set();
+
+    elements.themeSelect.value = applyTheme(documentRef, loadTheme(storage));
 
     function persist() {
       saveAppState(storage, { notes, folders });
@@ -723,6 +749,10 @@
     elements.search.addEventListener("input", render);
     elements.title.addEventListener("input", () => updateActive({ title: elements.title.value }));
     elements.content.addEventListener("input", () => updateActive({ content: elements.content.value }));
+    elements.themeSelect.addEventListener("change", () => {
+      const nextTheme = applyTheme(documentRef, elements.themeSelect.value);
+      saveTheme(storage, nextTheme);
+    });
     documentRef.addEventListener("click", (event) => {
       if (event.target === elements.folderButton || elements.folderButton.contains(event.target)) return;
       if (event.target === elements.folderMenu || elements.folderMenu.contains(event.target)) return;
@@ -755,6 +785,8 @@
 
   window.NoteCore = {
     STORAGE_KEY,
+    THEME_KEY,
+    applyTheme,
     areAllSelected,
     countWords,
     createFolder,
@@ -770,8 +802,10 @@
     getMultiSelectLabel,
     loadAppState,
     loadNotes,
+    loadTheme,
     normalizeTitle,
     normalizeFolderName,
+    normalizeTheme,
     noteSelectionKey,
     preview,
     moveNotesToFolder,
@@ -780,6 +814,7 @@
     removeNotesByIds,
     saveAppState,
     saveNotes,
+    saveTheme,
     selectedFolderIds,
     selectedNoteIds,
     selectionKeyId,
