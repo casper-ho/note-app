@@ -71,7 +71,7 @@ textarea {
 
 .sidebar-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   padding: 24px 22px 14px;
@@ -96,21 +96,41 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
   border: 0;
   border-radius: 8px;
   background: var(--accent);
   color: #fff;
   cursor: pointer;
-  font-size: 30px;
+  font-size: 0;
   font-weight: 400;
-  line-height: 0;
-  padding: 0 0 3px;
+  line-height: 1;
+  padding: 0;
+  margin-top: 0;
+  position: relative;
 }
 
 .icon-button:hover {
   background: var(--accent-strong);
+}
+
+.icon-button::before,
+.icon-button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 999px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+
+.icon-button::after {
+  transform: translate(-50%, -50%) rotate(90deg);
 }
 
 .search {
@@ -140,7 +160,8 @@ textarea {
   display: grid;
   grid-template-columns: auto auto auto auto;
   align-items: center;
-  gap: 8px;
+  justify-content: start;
+  gap: 6px;
   padding: 0 18px 12px;
   position: relative;
   z-index: 1;
@@ -197,8 +218,29 @@ textarea {
   min-width: 88px;
 }
 
+.folder-icon-button {
+  min-width: 42px;
+  width: 42px;
+  height: 32px;
+  padding: 4px 6px;
+}
+
+.folder-icon-button img {
+  display: block;
+  width: 28px;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .toolbar-button.danger {
   color: var(--danger);
+}
+
+.toolbar-button.compact-danger {
+  min-width: 76px;
+  height: 32px;
+  padding: 0 8px;
 }
 
 .toolbar-button.danger:hover:not(:disabled) {

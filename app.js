@@ -406,7 +406,8 @@
       elements.multiSelectButton.classList.toggle("active", selectionMode);
       elements.selectAllButton.disabled = visibleIds.length === 0;
       elements.selectAllButton.textContent = allVisibleSelected ? "取消全选" : "全选";
-      elements.folderButton.textContent = selectedNotes.length > 0 ? "存入文件夹" : "新建文件夹";
+      elements.folderButton.title = selectedNotes.length > 0 ? "存入文件夹" : "新建文件夹";
+      elements.folderButton.setAttribute("aria-label", elements.folderButton.title);
       elements.deleteSelectedButton.disabled = selectedIds.size === 0;
       elements.selectionCount.textContent = selectionMode
         ? `已选 ${selectedIds.size} 项`
