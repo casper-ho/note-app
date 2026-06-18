@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 describe("账号入口", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it("未登录时可以切换到注册表单并提交", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
@@ -61,5 +64,19 @@ describe("账号入口", () => {
     ));
     expect(await screen.findByText("密码已重置，请使用新密码登录")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "欢迎回来" })).toBeInTheDocument();
+  });
+
+  it("密码过短时使用页面提示而不发起登录请求", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Authentication required" }), { status: 401 }));
+
+    render(<App />);
+    await screen.findByText("欢迎回来");
+    fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByLabelText("密码"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "登录" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("用户名或密码格式不正确");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

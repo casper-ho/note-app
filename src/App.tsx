@@ -43,6 +43,14 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
     const confirmPassword = String(data.get("confirmPassword") || "");
     setError("");
     setMessage("");
+    if (!username || !password) {
+      setError("请输入用户名和密码");
+      return;
+    }
+    if (username.length < 3 || password.length < 6) {
+      setError("用户名或密码格式不正确");
+      return;
+    }
     if (mode === "reset" && password !== confirmPassword) {
       setError("两次输入的密码不一致");
       return;
@@ -83,7 +91,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
         <p className="auth-intro">
           {mode === "reset" ? "输入用户名并设置一个新的登录密码。" : "安静、快速地记下每个稍纵即逝的想法。"}
         </p>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <label>
             用户名
             <input name="username" required minLength={3} autoComplete="username" placeholder="至少 3 个字符" />
