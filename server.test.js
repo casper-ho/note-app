@@ -62,6 +62,12 @@ async function run() {
     });
     assert.strictEqual(response.status, 401);
 
+    response = await request(baseUrl, "/api/me/avatar", {
+      method: "PUT",
+      body: JSON.stringify({ avatarUrl: "data:image/png;base64,YQ==" }),
+    });
+    assert.strictEqual(response.status, 401);
+
     response = await requestWithCookie(baseUrl, "/api/me", aliceCookie, {
       method: "PUT",
       body: JSON.stringify({ username: "alice2" }),
@@ -79,6 +85,30 @@ async function run() {
     response = await requestWithCookie(baseUrl, "/api/me", aliceCookie);
     userPayload = await response.json();
     assert.strictEqual(userPayload.user.username, "alice2");
+    assert.strictEqual(userPayload.user.avatarUrl, null);
+
+    response = await requestWithCookie(baseUrl, "/api/me/avatar", aliceCookie, {
+      method: "PUT",
+      body: JSON.stringify({ avatarUrl: "not-an-image" }),
+    });
+    assert.strictEqual(response.status, 400);
+
+    const avatarUrl = "data:image/png;base64,YQ==";
+    response = await requestWithCookie(baseUrl, "/api/me/avatar", aliceCookie, {
+      method: "PUT",
+      body: JSON.stringify({ avatarUrl }),
+    });
+    assert.strictEqual(response.status, 200);
+    userPayload = await response.json();
+    assert.strictEqual(userPayload.user.avatarUrl, avatarUrl);
+
+    response = await requestWithCookie(baseUrl, "/api/me/avatar", aliceCookie, {
+      method: "PUT",
+      body: JSON.stringify({ avatarUrl: null }),
+    });
+    assert.strictEqual(response.status, 200);
+    userPayload = await response.json();
+    assert.strictEqual(userPayload.user.avatarUrl, null);
 
     response = await requestWithCookie(baseUrl, "/api/notes", aliceCookie);
     assert.strictEqual(response.status, 200);

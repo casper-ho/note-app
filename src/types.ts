@@ -3,6 +3,7 @@ export type Theme = "light" | "dark";
 export interface User {
   id: string;
   username: string;
+  avatarUrl: string | null;
   createdAt: string;
 }
 

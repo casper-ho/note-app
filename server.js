@@ -12,6 +12,7 @@ const {
   getSessionUser,
   listNotes,
   listNotesForUser,
+  updateAvatar,
   updateNote,
   updateUsername,
 } = require("./db");
@@ -20,7 +21,7 @@ const app = express();
 const port = Number(process.env.PORT || 3000);
 const staticDir = process.env.STATIC_DIR || __dirname;
 
-app.use(express.json());
+app.use(express.json({ limit: "512kb" }));
 app.use(express.static(staticDir));
 
 function parseCookies(req) {
@@ -143,6 +144,24 @@ app.put("/api/me", async (req, res, next) => {
       res.status(409).json({ error: "Username already exists" });
       return;
     }
+    next(error);
+  }
+});
+
+app.put("/api/me/avatar", requireUser, async (req, res, next) => {
+  try {
+    const avatarUrl = req.body.avatarUrl;
+    if (avatarUrl !== null && (
+      typeof avatarUrl !== "string"
+      || !/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(avatarUrl)
+      || avatarUrl.length > 400000
+    )) {
+      res.status(400).json({ error: "Invalid avatar image" });
+      return;
+    }
+    const user = await updateAvatar(req.user.id, avatarUrl);
+    res.json({ user });
+  } catch (error) {
     next(error);
   }
 });

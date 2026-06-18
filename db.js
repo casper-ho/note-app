@@ -17,9 +17,18 @@ db.serialize(() => {
       username TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       password_salt TEXT NOT NULL,
+      avatar_url TEXT,
       created_at TEXT NOT NULL
     )
   `);
+
+  db.all("PRAGMA table_info(users)", (error, columns) => {
+    if (error) return;
+    const hasAvatarUrl = columns.some((column) => column.name === "avatar_url");
+    if (!hasAvatarUrl) {
+      db.run("ALTER TABLE users ADD COLUMN avatar_url TEXT");
+    }
+  });
 
   db.run(`
     CREATE TABLE IF NOT EXISTS sessions (
@@ -170,6 +179,7 @@ async function createUser(username, password) {
   const user = {
     id: crypto.randomUUID(),
     username,
+    avatarUrl: null,
     createdAt: now,
   };
   await run(
@@ -184,8 +194,13 @@ async function getUserByUsername(username) {
 }
 
 async function getUserById(id) {
-  const row = await get("SELECT id, username, created_at FROM users WHERE id = ?", [id]);
-  return row ? { id: row.id, username: row.username, createdAt: row.created_at } : null;
+  const row = await get("SELECT id, username, avatar_url, created_at FROM users WHERE id = ?", [id]);
+  return row ? {
+    id: row.id,
+    username: row.username,
+    avatarUrl: row.avatar_url || null,
+    createdAt: row.created_at,
+  } : null;
 }
 
 async function updateUsername(id, username) {
@@ -193,10 +208,20 @@ async function updateUsername(id, username) {
   return getUserById(id);
 }
 
+async function updateAvatar(id, avatarUrl) {
+  await run("UPDATE users SET avatar_url = ? WHERE id = ?", [avatarUrl, id]);
+  return getUserById(id);
+}
+
 async function authenticateUser(username, password) {
   const row = await getUserByUsername(username);
   if (!row || !verifyPassword(password, row)) return null;
-  return { id: row.id, username: row.username, createdAt: row.created_at };
+  return {
+    id: row.id,
+    username: row.username,
+    avatarUrl: row.avatar_url || null,
+    createdAt: row.created_at,
+  };
 }
 
 async function createSession(userId) {
@@ -215,13 +240,18 @@ async function createSession(userId) {
 async function getSessionUser(token) {
   if (!token) return null;
   const row = await get(
-    `SELECT users.id, users.username, users.created_at
+    `SELECT users.id, users.username, users.avatar_url, users.created_at
      FROM sessions
      JOIN users ON users.id = sessions.user_id
      WHERE sessions.token = ? AND sessions.expires_at > ?`,
     [token, new Date().toISOString()]
   );
-  return row ? { id: row.id, username: row.username, createdAt: row.created_at } : null;
+  return row ? {
+    id: row.id,
+    username: row.username,
+    avatarUrl: row.avatar_url || null,
+    createdAt: row.created_at,
+  } : null;
 }
 
 async function deleteSession(token) {
@@ -254,5 +284,6 @@ module.exports = {
   listNotes,
   listNotesForUser,
   updateNote,
+  updateAvatar,
   updateUsername,
 };

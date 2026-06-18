@@ -42,6 +42,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ username }),
     }),
+  updateAvatar: (avatarUrl: string | null) =>
+    request<{ user: User }>("/api/me/avatar", {
+      method: "PUT",
+      body: JSON.stringify({ avatarUrl }),
+    }),
   listNotes: () => request<{ notes: Note[] }>("/api/notes"),
   createNote: (note: Note) =>
     request<{ note: Note }>("/api/notes", {

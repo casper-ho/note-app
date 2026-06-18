@@ -86,14 +86,22 @@ textarea:focus-visible {
 
 .account { position: relative; -webkit-app-region: no-drag; }
 .avatar {
+  display: block;
   width: 38px;
   height: 38px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--paper);
+  padding: 0;
+  overflow: hidden;
+  background: var(--paper);
   cursor: pointer;
-  font-weight: 700;
+}
+
+.avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .account-menu {
@@ -435,7 +443,8 @@ textarea:focus-visible {
     var(--canvas);
 }
 
-.notebook-name-shell {
+.notebook-name-shell,
+.avatar-setup-shell {
   display: grid;
   width: 100%;
   height: 100%;
@@ -447,7 +456,8 @@ textarea:focus-visible {
     var(--canvas);
 }
 
-.notebook-name-panel {
+.notebook-name-panel,
+.avatar-setup-panel {
   width: min(500px, 100%);
   border: 1px solid var(--line);
   border-radius: 22px;
@@ -456,16 +466,75 @@ textarea:focus-visible {
   box-shadow: var(--shadow);
 }
 
-.notebook-name-panel h1 {
+.notebook-name-panel h1,
+.avatar-setup-panel h1 {
   margin: 6px 0 10px;
   font-family: "Noto Serif SC", serif;
   font-size: 30px;
 }
 
-.notebook-name-panel > p:not(.eyebrow) {
+.notebook-name-panel > p:not(.eyebrow),
+.avatar-setup-panel > p:not(.eyebrow) {
   margin: 0 0 26px;
   color: var(--muted);
   font-size: 14px;
+}
+
+.avatar-setup-panel {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.avatar-setup-panel .eyebrow {
+  justify-self: start;
+}
+
+.avatar-preview {
+  display: block;
+  width: 156px;
+  height: 156px;
+  margin: 2px 0 22px;
+  border: 4px solid var(--paper);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(48, 45, 35, .16);
+}
+
+.avatar-picker {
+  border-radius: 10px;
+  padding: 11px 18px;
+  background: var(--accent);
+  color: var(--paper);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.avatar-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.avatar-setup-panel > .text-button {
+  margin-top: 6px;
+}
+
+.avatar-setup-panel .form-error {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.avatar-setup-actions {
+  display: flex;
+  width: 100%;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .notebook-name-panel form {

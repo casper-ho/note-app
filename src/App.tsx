@@ -1,5 +1,6 @@
-import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "./api";
+import { getAvatarUrl, prepareAvatar } from "./avatar";
 import {
   countWords,
   createFolder,
@@ -23,6 +24,10 @@ import type { AppMetadata, Folder, Note, Theme, User } from "./types";
 
 type Screen = "list" | "editor";
 type AuthMode = "login" | "register";
+
+function AvatarImage({ user, className }: { user: User; className: string }) {
+  return <img className={className} src={getAvatarUrl(user)} alt={`${user.username}的头像`} />;
+}
 
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUser: boolean) => void }) {
   const [mode, setMode] = useState<AuthMode>("login");
@@ -92,6 +97,86 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
   );
 }
 
+function AvatarSetupScreen({
+  user,
+  required,
+  onSaved,
+  onContinue,
+  onCancel,
+}: {
+  user: User;
+  required: boolean;
+  onSaved: (user: User) => void;
+  onContinue: () => void;
+  onCancel?: () => void;
+}) {
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function chooseAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    try {
+      setAvatarUrl(await prepareAvatar(file));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "无法处理这张图片");
+    }
+  }
+
+  async function save(nextAvatarUrl: string | null) {
+    setError("");
+    setBusy(true);
+    try {
+      const result = nextAvatarUrl === user.avatarUrl
+        ? { user }
+        : await api.updateAvatar(nextAvatarUrl);
+      onSaved(result.user);
+      onContinue();
+    } catch {
+      setError("头像保存失败，请稍后再试");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="avatar-setup-shell">
+      <section className="avatar-setup-panel">
+        <p className="eyebrow">HNOTE</p>
+        <h1>{required ? "设置你的头像" : "更换头像"}</h1>
+        <p>选择一张喜欢的图片。图片会自动居中裁剪并压缩，原始文件不会上传。</p>
+        <img className="avatar-preview" src={avatarUrl || getAvatarUrl(user)} alt="头像预览" />
+        <label className="avatar-picker">
+          选择图片
+          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseAvatar} />
+        </label>
+        {avatarUrl && (
+          <button className="text-button" type="button" onClick={() => setAvatarUrl(null)}>
+            恢复默认头像
+          </button>
+        )}
+        <div className="form-error" role="alert">{error}</div>
+        <div className="avatar-setup-actions">
+          {!required && onCancel && (
+            <button className="secondary" type="button" onClick={onCancel} disabled={busy}>取消</button>
+          )}
+          {required && (
+            <button className="secondary" type="button" onClick={() => void save(null)} disabled={busy}>
+              使用默认头像
+            </button>
+          )}
+          <button className="primary" type="button" onClick={() => void save(avatarUrl)} disabled={busy}>
+            {busy ? "保存中…" : required ? "保存并继续" : "保存头像"}
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 function NotebookNameScreen({
   initialName,
   required,
@@ -155,6 +240,8 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [settingAvatar, setSettingAvatar] = useState(false);
+  const [avatarSetupRequired, setAvatarSetupRequired] = useState(false);
   const [namingNotebook, setNamingNotebook] = useState(false);
   const [notebookNameRequired, setNotebookNameRequired] = useState(false);
   const [error, setError] = useState("");
@@ -190,7 +277,7 @@ function App() {
         setActiveId(nextNotes[0]?.id ?? null);
       })
       .catch(() => setError("无法读取笔记，请检查本地服务后重试"));
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (user && metadata) saveMetadata(localStorage, user.id, metadata);
@@ -457,6 +544,8 @@ function App() {
     setNotes([]);
     setMetadata(null);
     setMenuOpen(false);
+    setSettingAvatar(false);
+    setAvatarSetupRequired(false);
     setNamingNotebook(false);
     setNotebookNameRequired(false);
   }
@@ -464,7 +553,17 @@ function App() {
   function handleAuthenticated(authenticatedUser: User, isNewUser: boolean) {
     setUser(authenticatedUser);
     setNotebookNameRequired(isNewUser);
-    setNamingNotebook(isNewUser);
+    setAvatarSetupRequired(isNewUser);
+    setSettingAvatar(isNewUser);
+    setNamingNotebook(false);
+  }
+
+  function finishAvatarSetup() {
+    setSettingAvatar(false);
+    if (avatarSetupRequired) {
+      setAvatarSetupRequired(false);
+      setNamingNotebook(true);
+    }
   }
 
   function saveNotebookName(name: string) {
@@ -475,6 +574,17 @@ function App() {
 
   if (checkingAuth) return <div className="splash"><div className="auth-mark">H</div><span>正在打开 HNote…</span></div>;
   if (!user) return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  if (settingAvatar) {
+    return (
+      <AvatarSetupScreen
+        user={user}
+        required={avatarSetupRequired}
+        onSaved={setUser}
+        onContinue={finishAvatarSetup}
+        onCancel={avatarSetupRequired ? undefined : () => setSettingAvatar(false)}
+      />
+    );
+  }
   if (!metadata) return <div className="splash"><div className="auth-mark">H</div><span>正在读取笔记…</span></div>;
   if (namingNotebook) {
     return (
@@ -505,11 +615,16 @@ function App() {
           </div>
           <div className="account">
             <button className="avatar" aria-label="打开用户菜单" onClick={() => setMenuOpen(!menuOpen)}>
-              {user.username.slice(0, 1).toUpperCase()}
+              <AvatarImage user={user} className="avatar-image" />
             </button>
             {menuOpen && (
               <div className="account-menu">
                 <strong>{user.username}</strong>
+                <button onClick={() => {
+                  setAvatarSetupRequired(false);
+                  setSettingAvatar(true);
+                  setMenuOpen(false);
+                }}>设置头像</button>
                 <button onClick={() => { setRenameOpen(true); setMenuOpen(false); }}>修改用户名</button>
                 <button onClick={() => { setNamingNotebook(true); setMenuOpen(false); }}>修改笔记本名称</button>
                 <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
