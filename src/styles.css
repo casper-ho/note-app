@@ -218,7 +218,12 @@ textarea:focus-visible {
   overflow-y: scroll;
   overscroll-behavior: contain;
   padding-bottom: 12px;
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.note-list-content::-webkit-scrollbar {
+  display: none;
 }
 
 .folder-path {
