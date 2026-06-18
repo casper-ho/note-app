@@ -353,6 +353,7 @@ textarea:focus-visible {
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-bottom: 32px;
   scrollbar-gutter: stable;
 }
 
@@ -363,7 +364,6 @@ textarea:focus-visible {
   flex-direction: column;
   margin-right: auto;
   margin-left: auto;
-  margin-bottom: 32px;
   border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   border-radius: 18px;
   padding: 48px 58px 22px;
@@ -525,6 +525,7 @@ textarea:focus-visible {
     padding: 36px 25px 18px;
     box-shadow: none;
   }
+  .editor-scroll { padding-bottom: 0; }
   .title-input { font-size: 30px; }
   .content-input {
     min-height: 320px;

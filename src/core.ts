@@ -52,6 +52,17 @@ export function countWords(text: string): number {
   return chineseChars.length + latinWords.length;
 }
 
+export function formatSavedStatus(savedAt: string | Date): string {
+  const date = savedAt instanceof Date ? savedAt : new Date(savedAt);
+  if (Number.isNaN(date.getTime())) return "已保存";
+  return `已保存 ${date.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  })}`;
+}
+
 export function getNextSequentialName(names: string[], baseName: string): string {
   const escaped = baseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`^${escaped}(\\d+)$`);

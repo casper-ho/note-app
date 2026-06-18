@@ -3,6 +3,7 @@ import {
   countWords,
   createFolder,
   filterNotes,
+  formatSavedStatus,
   getLooseNotes,
   getNextSequentialName,
   loadMetadata,
@@ -30,6 +31,11 @@ describe("笔记核心逻辑", () => {
     expect(normalizeTitle(note("1", "   "))).toBe("无标题笔记");
     expect(preview(note("1", "", " 第一行\n\n第二行 "))).toBe("第一行 第二行");
     expect(countWords("今天 write notes")).toBe(4);
+  });
+
+  it("为保存状态附加具体时间", () => {
+    expect(formatSavedStatus(new Date(2026, 5, 18, 14, 5, 9))).toContain("14:05:09");
+    expect(formatSavedStatus("invalid")).toBe("已保存");
   });
 
   it("生成连续且不冲突的默认名称", () => {

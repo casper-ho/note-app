@@ -5,6 +5,7 @@ import {
   createFolder,
   createNote,
   filterNotes,
+  formatSavedStatus,
   getLooseNotes,
   getNextSequentialName,
   loadMetadata,
@@ -110,6 +111,7 @@ function App() {
   const [error, setError] = useState("");
   const saveTimers = useRef(new Map<string, number>());
   const contentInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const editorScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     api.me()
@@ -191,6 +193,17 @@ function App() {
     input.style.height = `${Math.max(input.scrollHeight, 360)}px`;
   }, [activeNote?.content, activeId, screen]);
 
+  useLayoutEffect(() => {
+    const scrollArea = editorScrollRef.current;
+    if (!scrollArea) return;
+    scrollArea.scrollTop = 0;
+  }, [activeId, screen]);
+
+  useEffect(() => {
+    if (!activeNote) return;
+    setStatus(formatSavedStatus(activeNote.updatedAt));
+  }, [activeId]);
+
   function patchMetadata(updater: (current: AppMetadata) => AppMetadata) {
     setMetadata((current) => current ? updater(current) : current);
   }
@@ -229,7 +242,7 @@ function App() {
       }
       setActiveId(note.id);
       setScreen("editor");
-      setStatus("已保存");
+      setStatus(formatSavedStatus(note.updatedAt));
     } catch {
       setStatus("保存失败");
     }
@@ -246,7 +259,7 @@ function App() {
       try {
         const { note } = await api.updateNote(updated);
         setNotes((current) => current.map((item) => item.id === note.id ? note : item));
-        setStatus("已保存");
+        setStatus(formatSavedStatus(note.updatedAt));
       } catch {
         setStatus("保存失败");
       }
@@ -531,7 +544,7 @@ function App() {
             onClick={() => activeNote && deleteItems([activeNote.id], [])}
           >{inTrash ? "永久删除" : "删除"}</button>
         </header>
-        <div className="editor-scroll">
+        <div className="editor-scroll" ref={editorScrollRef}>
           {error ? <div className="editor-empty"><h2>出了点小状况</h2><p>{error}</p></div> : activeNote ? (
             <article className="editor-paper">
               {inTrash && <div className="read-only-banner">最近删除中的笔记为只读，可先恢复后继续编辑。</div>}
