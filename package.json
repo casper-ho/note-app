@@ -2,7 +2,9 @@
   "name": "hnote",
   "version": "2.0.0",
   "private": true,
+  "productName": "HNote",
   "description": "HNote desktop notes app",
+  "author": "HNote",
   "engines": {
     "node": ">=22.12.0",
     "npm": ">=10"
@@ -14,6 +16,7 @@
     "start": "electron .",
     "start:server": "node server.js",
     "build": "vite build && tsc -p tsconfig.electron.json",
+    "dist": "npm run build && electron-builder --win nsis --config.electronDist node_modules/electron/dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "npm run test:api && npm run test:ui",
     "test:api": "node server.test.js",
@@ -33,9 +36,45 @@
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.5.2",
     "electron": "^39.8.5",
+    "electron-builder": "^26.15.3",
     "jsdom": "^26.1.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vitest": "^3.2.3"
+  },
+  "build": {
+    "appId": "com.hnote.desktop",
+    "productName": "HNote",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "server.js",
+      "db.js",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/sqlite3/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
