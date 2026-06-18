@@ -316,7 +316,9 @@ textarea:focus-visible {
 .editor {
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
+  overflow-y: auto;
   background:
     radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--accent-soft) 38%, transparent), transparent 28%),
     var(--canvas);
@@ -366,6 +368,11 @@ textarea:focus-visible {
   background: transparent;
   color: var(--ink);
 }
+.title-input:focus-visible,
+.content-input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
 .title-input {
   margin-bottom: 24px;
   font-family: "Noto Serif SC", serif;
@@ -376,7 +383,9 @@ textarea:focus-visible {
 .content-input {
   min-height: 0;
   flex: 1;
+  overflow-y: auto;
   resize: none;
+  overscroll-behavior: contain;
   font-family: "Noto Serif SC", serif;
   font-size: 17px;
   line-height: 1.95;
@@ -491,9 +500,45 @@ textarea:focus-visible {
   .app-header { padding-top: 48px; }
   .editor-header { height: 72px; justify-content: space-between; padding: 35px 18px 8px; }
   .mobile-back { display: block; margin-right: auto; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
-  .editor-paper { width: 100%; margin: 0; border: 0; border-radius: 0; padding: 36px 25px 18px; box-shadow: none; }
+  .editor { overflow-y: auto; }
+  .editor-header {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    flex: 0 0 auto;
+    background: var(--canvas);
+  }
+  .editor-paper {
+    width: 100%;
+    min-height: calc(100% - 72px);
+    flex: 0 0 auto;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 36px 25px 18px;
+    box-shadow: none;
+  }
   .title-input { font-size: 30px; }
-  .content-input { font-size: 16px; }
+  .content-input {
+    min-height: 320px;
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 620px) and (min-width: 701px) {
+  .editor-header {
+    flex: 0 0 58px;
+    height: 58px;
+    padding-top: 10px;
+  }
+  .editor-paper {
+    min-height: 520px;
+    flex: 0 0 auto;
+    padding-top: 34px;
+  }
+  .content-input {
+    min-height: 340px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
