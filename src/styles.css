@@ -159,12 +159,30 @@ textarea:focus-visible {
 .toolbar button:disabled { opacity: .4; cursor: default; }
 .toolbar .new-note {
   width: 31px;
+  height: 31px;
   margin-left: auto;
   border-color: var(--accent);
+  padding: 0;
   background: var(--accent);
   color: var(--paper);
-  font-size: 18px;
-  line-height: 1;
+  position: relative;
+}
+
+.toolbar .new-note::before,
+.toolbar .new-note::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.toolbar .new-note::after {
+  transform: translate(-50%, -50%) rotate(90deg);
 }
 
 .selection-bar {

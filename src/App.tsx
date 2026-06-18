@@ -423,7 +423,7 @@ function App() {
             allSelected ? new Set() : new Set(visibleKeys),
           )}>{allSelected ? "取消全选" : "全选"}</button>
           <button disabled={inTrash} onClick={createNewFolder}>新建文件夹</button>
-          <button className="new-note" onClick={addNote} aria-label="新建笔记">＋</button>
+          <button className="new-note" onClick={addNote} aria-label="新建笔记" />
         </div>
 
         {selected.size > 0 && (
