@@ -201,9 +201,19 @@ textarea:focus-visible {
 .danger-text { color: var(--danger) !important; }
 
 .note-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
-  overflow: auto;
-  padding: 0 12px 18px;
+  overflow: hidden;
+  padding: 0 12px;
+}
+
+.note-list-content {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 12px;
 }
 
 .folder-path {
@@ -271,14 +281,15 @@ textarea:focus-visible {
 .pin.pinned { color: var(--accent); }
 
 .trash-link {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 24px 1fr auto;
   align-items: center;
   width: 100%;
-  margin-top: 12px;
+  margin-top: 0;
   border: 0;
   border-top: 1px solid var(--line);
-  padding: 15px 12px 8px;
+  padding: 15px 12px 18px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;

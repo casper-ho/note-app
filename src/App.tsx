@@ -439,46 +439,48 @@ function App() {
         )}
 
         <nav className="note-list" aria-label="笔记列表">
-          {folderId && (
-            <div className="folder-path">
-              <button onClick={() => openFolder(inTrash && folderId !== TRASH_ID ? TRASH_ID : null)}>← 返回</button>
-              <strong>{currentFolder?.name ?? "最近删除"}</strong>
-              {currentFolder && !inTrash && <button onClick={() => renameFolder(currentFolder)}>重命名</button>}
-            </div>
-          )}
-          {!visibleFolders.length && !visibleNotes.length && <div className="empty">这里还没有内容</div>}
-          {visibleFolders.map((folder) => {
-            const key = `f:${folder.id}`;
-            const pinned = metadata.pinned.folderIds.includes(folder.id);
-            return (
-              <div className="list-row" key={folder.id}>
-                {selecting && <input type="checkbox" checked={selected.has(key)} onChange={() => toggleSelection(key)} />}
-                <button className="folder-card" onClick={() => selecting ? toggleSelection(key) : openFolder(folder.id)}>
-                  <span className="folder-icon">⌑</span>
-                  <span><strong>{folder.name}</strong><small>{folder.noteIds.length} 篇笔记</small></span>
-                </button>
-                {!inTrash && <button className={`pin ${pinned ? "pinned" : ""}`} onClick={() => togglePin("folder", folder.id)} title="置顶">⌃</button>}
+          <div className="note-list-content">
+            {folderId && (
+              <div className="folder-path">
+                <button onClick={() => openFolder(inTrash && folderId !== TRASH_ID ? TRASH_ID : null)}>← 返回</button>
+                <strong>{currentFolder?.name ?? "最近删除"}</strong>
+                {currentFolder && !inTrash && <button onClick={() => renameFolder(currentFolder)}>重命名</button>}
               </div>
-            );
-          })}
-          {visibleNotes.map((note) => {
-            const key = `n:${note.id}`;
-            const pinned = metadata.pinned.noteIds.includes(note.id);
-            return (
-              <div className={`list-row ${note.id === activeId ? "active" : ""}`} key={note.id}>
-                {selecting && <input type="checkbox" checked={selected.has(key)} onChange={() => toggleSelection(key)} />}
-                <button className="note-card" onClick={() => {
-                  if (selecting) toggleSelection(key);
-                  else { setActiveId(note.id); setScreen("editor"); }
-                }}>
-                  <strong>{normalizeTitle(note)}</strong>
-                  <span>{preview(note)}</span>
-                  <small>{new Date(note.updatedAt).toLocaleDateString("zh-CN", { month: "short", day: "numeric" })}</small>
-                </button>
-                {!inTrash && <button className={`pin ${pinned ? "pinned" : ""}`} onClick={() => togglePin("note", note.id)} title="置顶">⌃</button>}
-              </div>
-            );
-          })}
+            )}
+            {!visibleFolders.length && !visibleNotes.length && <div className="empty">这里还没有内容</div>}
+            {visibleFolders.map((folder) => {
+              const key = `f:${folder.id}`;
+              const pinned = metadata.pinned.folderIds.includes(folder.id);
+              return (
+                <div className="list-row" key={folder.id}>
+                  {selecting && <input type="checkbox" checked={selected.has(key)} onChange={() => toggleSelection(key)} />}
+                  <button className="folder-card" onClick={() => selecting ? toggleSelection(key) : openFolder(folder.id)}>
+                    <span className="folder-icon">⌑</span>
+                    <span><strong>{folder.name}</strong><small>{folder.noteIds.length} 篇笔记</small></span>
+                  </button>
+                  {!inTrash && <button className={`pin ${pinned ? "pinned" : ""}`} onClick={() => togglePin("folder", folder.id)} title="置顶">⌃</button>}
+                </div>
+              );
+            })}
+            {visibleNotes.map((note) => {
+              const key = `n:${note.id}`;
+              const pinned = metadata.pinned.noteIds.includes(note.id);
+              return (
+                <div className={`list-row ${note.id === activeId ? "active" : ""}`} key={note.id}>
+                  {selecting && <input type="checkbox" checked={selected.has(key)} onChange={() => toggleSelection(key)} />}
+                  <button className="note-card" onClick={() => {
+                    if (selecting) toggleSelection(key);
+                    else { setActiveId(note.id); setScreen("editor"); }
+                  }}>
+                    <strong>{normalizeTitle(note)}</strong>
+                    <span>{preview(note)}</span>
+                    <small>{new Date(note.updatedAt).toLocaleDateString("zh-CN", { month: "short", day: "numeric" })}</small>
+                  </button>
+                  {!inTrash && <button className={`pin ${pinned ? "pinned" : ""}`} onClick={() => togglePin("note", note.id)} title="置顶">⌃</button>}
+                </div>
+              );
+            })}
+          </div>
           {!folderId && (
             <button className="trash-link" onClick={() => openFolder(TRASH_ID)}>
               <span>♲</span><span>最近删除</span>
