@@ -85,6 +85,12 @@ export function sortWithPinned<T extends { id: string; updatedAt: string }>(
   });
 }
 
+export function togglePinnedId(pinnedIds: string[], id: string): string[] {
+  const pinned = new Set(pinnedIds);
+  pinned.has(id) ? pinned.delete(id) : pinned.add(id);
+  return [...pinned];
+}
+
 export function getLooseNotes(notes: Note[], folders: Folder[]): Note[] {
   const assigned = new Set(folders.flatMap((folder) => folder.noteIds));
   return notes.filter((note) => !assigned.has(note.id));

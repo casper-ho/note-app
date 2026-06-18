@@ -276,9 +276,24 @@ textarea:focus-visible {
 .folder-card > span:last-child { display: grid; min-width: 0; gap: 3px; }
 .folder-card small { color: var(--muted); font-size: 11px; }
 .folder-icon { color: var(--accent); font-size: 23px; }
-.pin { width: 27px; opacity: 0; color: var(--muted); }
-.list-row:hover .pin, .pin.pinned { opacity: 1; }
-.pin.pinned { color: var(--accent); }
+.pin {
+  flex: 0 0 auto;
+  min-width: 42px;
+  border-radius: 7px !important;
+  padding: 5px 7px !important;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.pin:hover {
+  background: var(--accent-soft) !important;
+  color: var(--accent);
+}
+.pin.pinned {
+  background: var(--accent-soft) !important;
+  color: var(--accent);
+  font-weight: 600;
+}
 
 .trash-link {
   flex: 0 0 auto;

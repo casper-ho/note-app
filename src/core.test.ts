@@ -11,6 +11,7 @@ import {
   normalizeTitle,
   preview,
   sortWithPinned,
+  togglePinnedId,
 } from "./core";
 import type { Note } from "./types";
 
@@ -51,6 +52,11 @@ describe("笔记核心逻辑", () => {
       note("pinned", "置顶", "", "2026-01-01T00:00:00.000Z"),
     ];
     expect(sortWithPinned(notes, ["pinned"])[0].id).toBe("pinned");
+  });
+
+  it("可以置顶并取消置顶笔记或文件夹", () => {
+    expect(togglePinnedId([], "item")).toEqual(["item"]);
+    expect(togglePinnedId(["other", "item"], "item")).toEqual(["other"]);
   });
 
   it("识别未归档笔记并在文件夹间移动", () => {

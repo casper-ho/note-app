@@ -15,6 +15,7 @@ import {
   preview,
   saveMetadata,
   sortWithPinned,
+  togglePinnedId,
   TRASH_ID,
 } from "./core";
 import type { AppMetadata, Folder, Note, Theme, User } from "./types";
@@ -255,9 +256,13 @@ function App() {
   function togglePin(kind: "note" | "folder", id: string) {
     patchMetadata((current) => {
       const key = kind === "note" ? "noteIds" : "folderIds";
-      const ids = new Set(current.pinned[key]);
-      ids.has(id) ? ids.delete(id) : ids.add(id);
-      return { ...current, pinned: { ...current.pinned, [key]: [...ids] } };
+      return {
+        ...current,
+        pinned: {
+          ...current.pinned,
+          [key]: togglePinnedId(current.pinned[key], id),
+        },
+      };
     });
   }
 
@@ -458,7 +463,16 @@ function App() {
                     <span className="folder-icon">⌑</span>
                     <span><strong>{folder.name}</strong><small>{folder.noteIds.length} 篇笔记</small></span>
                   </button>
-                  {!inTrash && <button className={`pin ${pinned ? "pinned" : ""}`} onClick={() => togglePin("folder", folder.id)} title="置顶">⌃</button>}
+                  {!inTrash && (
+                    <button
+                      className={`pin ${pinned ? "pinned" : ""}`}
+                      onClick={() => togglePin("folder", folder.id)}
+                      aria-pressed={pinned}
+                      title={pinned ? "取消置顶" : "置顶"}
+                    >
+                      {pinned ? "取消置顶" : "置顶"}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -476,7 +490,16 @@ function App() {
                     <span>{preview(note)}</span>
                     <small>{new Date(note.updatedAt).toLocaleDateString("zh-CN", { month: "short", day: "numeric" })}</small>
                   </button>
-                  {!inTrash && <button className={`pin ${pinned ? "pinned" : ""}`} onClick={() => togglePin("note", note.id)} title="置顶">⌃</button>}
+                  {!inTrash && (
+                    <button
+                      className={`pin ${pinned ? "pinned" : ""}`}
+                      onClick={() => togglePin("note", note.id)}
+                      aria-pressed={pinned}
+                      title={pinned ? "取消置顶" : "置顶"}
+                    >
+                      {pinned ? "取消置顶" : "置顶"}
+                    </button>
+                  )}
                 </div>
               );
             })}
