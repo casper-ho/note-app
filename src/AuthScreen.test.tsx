@@ -31,6 +31,9 @@ describe("账号入口", () => {
     fireEvent.click(screen.getByRole("button", { name: "注册" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/register", expect.objectContaining({ method: "POST" })));
-    await screen.findByText("小王笔记");
+    await screen.findByText("给笔记本取个名字");
+    fireEvent.change(screen.getByLabelText("笔记本名称"), { target: { value: "Alice 的笔记" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存名称" }));
+    await screen.findByText("Alice 的笔记");
   });
 });

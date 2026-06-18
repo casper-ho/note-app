@@ -228,7 +228,7 @@ app.use((error, req, res, next) => {
 
 if (require.main === module) {
   app.listen(port, () => {
-    console.log(`小王笔记后端已启动：http://localhost:${port}`);
+    console.log(`HNote 后端已启动：http://localhost:${port}`);
   });
 }
 

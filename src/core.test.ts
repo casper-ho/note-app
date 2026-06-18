@@ -79,10 +79,23 @@ describe("笔记核心逻辑", () => {
   it("在损坏的本地数据和未知主题下安全回退", () => {
     const storage = { getItem: () => "{bad json" } as unknown as Storage;
     expect(loadMetadata(storage, "user")).toEqual({
+      notebookName: "我的笔记",
       folders: [],
       trash: { noteIds: [], folders: [] },
       pinned: { noteIds: [], folderIds: [] },
     });
     expect(normalizeTheme("unknown")).toBe("light");
+  });
+
+  it("按用户保存并读取自定义笔记本名称", () => {
+    const storage = {
+      getItem: () => JSON.stringify({
+        notebookName: "旅行手记",
+        folders: [],
+        trash: { noteIds: [], folders: [] },
+        pinned: { noteIds: [], folderIds: [] },
+      }),
+    } as unknown as Storage;
+    expect(loadMetadata(storage, "user").notebookName).toBe("旅行手记");
   });
 });

@@ -24,7 +24,7 @@ import type { AppMetadata, Folder, Note, Theme, User } from "./types";
 type Screen = "list" | "editor";
 type AuthMode = "login" | "register";
 
-function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
+function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUser: boolean) => void }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) => void
       const result = mode === "login"
         ? await api.login(username, password)
         : await api.register(username, password);
-      onAuthenticated(result.user);
+      onAuthenticated(result.user, mode === "register");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "请求失败";
       setError(
@@ -56,8 +56,8 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) => void
   return (
     <main className="auth-shell">
       <section className="auth-card">
-        <div className="auth-mark">王</div>
-        <p className="eyebrow">XIAOWANG NOTES</p>
+        <div className="auth-mark">H</div>
+        <p className="eyebrow">HNOTE</p>
         <h1>{mode === "login" ? "欢迎回来" : "创建你的笔记空间"}</h1>
         <p className="auth-intro">安静、快速地记下每个稍纵即逝的想法。</p>
         <form onSubmit={submit}>
@@ -92,6 +92,53 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) => void
   );
 }
 
+function NotebookNameScreen({
+  initialName,
+  required,
+  onSave,
+  onCancel,
+}: {
+  initialName: string;
+  required: boolean;
+  onSave: (name: string) => void;
+  onCancel?: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const normalizedName = name.trim();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!normalizedName) return;
+    onSave(normalizedName.slice(0, 24));
+  }
+
+  return (
+    <main className="notebook-name-shell">
+      <section className="notebook-name-panel">
+        <div className="auth-mark">H</div>
+        <p className="eyebrow">HNOTE</p>
+        <h1>{required ? "给笔记本取个名字" : "修改笔记本名称"}</h1>
+        <p>这个名称会显示在左上角，你之后仍然可以修改。</p>
+        <form onSubmit={submit}>
+          <label htmlFor="notebookName">笔记本名称</label>
+          <input
+            id="notebookName"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={24}
+            autoFocus
+            placeholder="例如：我的灵感、工作笔记"
+          />
+          <div className="notebook-name-actions">
+            {!required && onCancel && <button className="secondary" type="button" onClick={onCancel}>取消</button>}
+            <button className="primary" type="submit" disabled={!normalizedName}>保存名称</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  );
+}
+
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -108,6 +155,8 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [namingNotebook, setNamingNotebook] = useState(false);
+  const [notebookNameRequired, setNotebookNameRequired] = useState(false);
   const [error, setError] = useState("");
   const saveTimers = useRef(new Map<string, number>());
   const contentInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -322,6 +371,7 @@ function App() {
     const nestedIds = new Set(deletedFolders.flatMap((folder) => folder.noteIds));
     const looseIds = noteIds.filter((id) => !nestedIds.has(id));
     patchMetadata((current) => ({
+      ...current,
       folders: current.folders
         .filter((folder) => !folderSet.has(folder.id))
         .map((folder) => ({ ...folder, noteIds: folder.noteIds.filter((id) => !looseIds.includes(id)) })),
@@ -407,11 +457,35 @@ function App() {
     setNotes([]);
     setMetadata(null);
     setMenuOpen(false);
+    setNamingNotebook(false);
+    setNotebookNameRequired(false);
   }
 
-  if (checkingAuth) return <div className="splash"><div className="auth-mark">王</div><span>正在打开笔记…</span></div>;
-  if (!user) return <AuthScreen onAuthenticated={setUser} />;
-  if (!metadata) return <div className="splash"><div className="auth-mark">王</div><span>正在读取笔记…</span></div>;
+  function handleAuthenticated(authenticatedUser: User, isNewUser: boolean) {
+    setUser(authenticatedUser);
+    setNotebookNameRequired(isNewUser);
+    setNamingNotebook(isNewUser);
+  }
+
+  function saveNotebookName(name: string) {
+    patchMetadata((current) => ({ ...current, notebookName: name }));
+    setNamingNotebook(false);
+    setNotebookNameRequired(false);
+  }
+
+  if (checkingAuth) return <div className="splash"><div className="auth-mark">H</div><span>正在打开 HNote…</span></div>;
+  if (!user) return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  if (!metadata) return <div className="splash"><div className="auth-mark">H</div><span>正在读取笔记…</span></div>;
+  if (namingNotebook) {
+    return (
+      <NotebookNameScreen
+        initialName={notebookNameRequired ? "" : metadata.notebookName}
+        required={notebookNameRequired}
+        onSave={saveNotebookName}
+        onCancel={() => setNamingNotebook(false)}
+      />
+    );
+  }
 
   const selectedNoteIds = [...selected].filter((key) => key.startsWith("n:")).map((key) => key.slice(2));
   const selectedFolderIds = [...selected].filter((key) => key.startsWith("f:")).map((key) => key.slice(2));
@@ -426,8 +500,8 @@ function App() {
       <aside className="sidebar">
         <header className="app-header">
           <div>
-            <p className="eyebrow">XIAOWANG</p>
-            <h1>小王笔记</h1>
+            <p className="eyebrow">HNOTE</p>
+            <h1>{metadata.notebookName}</h1>
           </div>
           <div className="account">
             <button className="avatar" aria-label="打开用户菜单" onClick={() => setMenuOpen(!menuOpen)}>
@@ -437,6 +511,7 @@ function App() {
               <div className="account-menu">
                 <strong>{user.username}</strong>
                 <button onClick={() => { setRenameOpen(true); setMenuOpen(false); }}>修改用户名</button>
+                <button onClick={() => { setNamingNotebook(true); setMenuOpen(false); }}>修改笔记本名称</button>
                 <button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
                   {theme === "light" ? "切换深色模式" : "切换浅色模式"}
                 </button>

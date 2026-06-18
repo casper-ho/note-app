@@ -5,6 +5,8 @@ import path from "node:path";
 let server: http.Server | null = null;
 let serverUrl: string | null = null;
 
+electronApp.setName("HNote");
+
 async function startLocalServer(): Promise<string> {
   if (serverUrl) return serverUrl;
   process.env.DB_PATH = path.join(electronApp.getPath("userData"), "notes.db");
@@ -36,6 +38,7 @@ async function createWindow(): Promise<void> {
     minWidth: 390,
     minHeight: 640,
     backgroundColor: "#f4f1e8",
+    title: "HNote",
     titleBarStyle: "hiddenInset",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),

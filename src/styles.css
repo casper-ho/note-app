@@ -429,6 +429,77 @@ textarea:focus-visible {
     radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--accent-soft) 62%, transparent), transparent 30%),
     var(--canvas);
 }
+
+.notebook-name-shell {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 18%, var(--accent-soft), transparent 32%),
+    radial-gradient(circle at 82% 82%, color-mix(in srgb, var(--accent-soft) 58%, transparent), transparent 30%),
+    var(--canvas);
+}
+
+.notebook-name-panel {
+  width: min(500px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 42px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.notebook-name-panel h1 {
+  margin: 6px 0 10px;
+  font-family: "Noto Serif SC", serif;
+  font-size: 30px;
+}
+
+.notebook-name-panel > p:not(.eyebrow) {
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.notebook-name-panel form {
+  display: grid;
+  gap: 9px;
+}
+
+.notebook-name-panel label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notebook-name-panel input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 13px;
+  outline: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.notebook-name-panel input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.notebook-name-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.notebook-name-actions button {
+  min-width: 96px;
+}
 .auth-card {
   width: min(410px, 100%);
   border: 1px solid var(--line);

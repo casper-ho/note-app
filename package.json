@@ -1,8 +1,8 @@
 {
-  "name": "xiaowang-notes",
+  "name": "hnote",
   "version": "2.0.0",
   "private": true,
-  "description": "Electron + React + TypeScript notes client",
+  "description": "HNote desktop notes app",
   "engines": {
     "node": ">=22.12.0",
     "npm": ">=10"

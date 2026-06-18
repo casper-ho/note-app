@@ -24,6 +24,7 @@ export interface Folder {
 }
 
 export interface AppMetadata {
+  notebookName: string;
   folders: Folder[];
   trash: {
     noteIds: string[];

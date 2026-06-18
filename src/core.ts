@@ -3,6 +3,7 @@ import type { AppMetadata, Folder, Note, Theme } from "./types";
 export const TRASH_ID = "__trash__";
 
 export const emptyMetadata = (): AppMetadata => ({
+  notebookName: "我的笔记",
   folders: [],
   trash: { noteIds: [], folders: [] },
   pinned: { noteIds: [], folderIds: [] },
@@ -128,6 +129,9 @@ export function loadMetadata(storage: Storage, userId: string): AppMetadata {
     const value = JSON.parse(storage.getItem(`xiaowang-notes:${userId}`) || "null") as Partial<AppMetadata> | null;
     if (!value) return emptyMetadata();
     return {
+      notebookName: typeof value.notebookName === "string" && value.notebookName.trim()
+        ? value.notebookName.trim()
+        : "我的笔记",
       folders: Array.isArray(value.folders) ? value.folders : [],
       trash: {
         noteIds: Array.isArray(value.trash?.noteIds) ? value.trash.noteIds : [],
