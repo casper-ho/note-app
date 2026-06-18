@@ -213,6 +213,15 @@ async function updateAvatar(id, avatarUrl) {
   return getUserById(id);
 }
 
+async function resetPassword(username, password) {
+  const user = await getUserByUsername(username);
+  if (!user) return false;
+  const { hash, salt } = hashPassword(password);
+  await run("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?", [hash, salt, user.id]);
+  await run("DELETE FROM sessions WHERE user_id = ?", [user.id]);
+  return true;
+}
+
 async function authenticateUser(username, password) {
   const row = await getUserByUsername(username);
   if (!row || !verifyPassword(password, row)) return null;
@@ -283,6 +292,7 @@ module.exports = {
   getUserByUsername,
   listNotes,
   listNotesForUser,
+  resetPassword,
   updateNote,
   updateAvatar,
   updateUsername,

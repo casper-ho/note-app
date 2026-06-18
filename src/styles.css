@@ -618,8 +618,10 @@ textarea:focus-visible {
 .secondary { border: 1px solid var(--line); background: transparent; }
 .wide { width: 100%; }
 .form-error { min-height: 18px; color: var(--danger); font-size: 12px; }
+.form-success { margin: -4px 0 2px; color: var(--accent); font-size: 12px; }
 .text-button { background: transparent; color: var(--accent); }
 .auth-switch { width: 100%; margin-top: 14px; }
+.auth-reset { margin-top: 8px; margin-bottom: -12px; }
 .splash { height: 100%; gap: 12px; background: var(--canvas); }
 .splash .auth-mark { margin: 0; }
 

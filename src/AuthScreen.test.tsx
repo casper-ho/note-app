@@ -39,4 +39,27 @@ describe("账号入口", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存名称" }));
     await screen.findByText("Alice 的笔记");
   });
+
+  it("可以从登录页重置密码后返回登录", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Authentication required" }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    render(<App />);
+    await screen.findByText("欢迎回来");
+    fireEvent.click(screen.getByRole("button", { name: "忘记密码？" }));
+    expect(screen.getByRole("heading", { name: "重置密码" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByLabelText("密码"), { target: { value: "new-secret" } });
+    fireEvent.change(screen.getByLabelText("确认新密码"), { target: { value: "new-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "重置密码" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/reset-password",
+      expect.objectContaining({ method: "POST" }),
+    ));
+    expect(await screen.findByText("密码已重置，请使用新密码登录")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "欢迎回来" })).toBeInTheDocument();
+  });
 });

@@ -12,6 +12,7 @@ const {
   getSessionUser,
   listNotes,
   listNotesForUser,
+  resetPassword,
   updateAvatar,
   updateNote,
   updateUsername,
@@ -103,6 +104,21 @@ app.post("/api/login", async (req, res, next) => {
     const session = await createSession(user.id);
     setSessionCookie(res, session);
     res.json({ user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/reset-password", async (req, res, next) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
+    if (username.length < 3 || password.length < 6) {
+      res.status(400).json({ error: "Username or password is too short" });
+      return;
+    }
+    await resetPassword(username, password);
+    res.status(204).end();
   } catch (error) {
     next(error);
   }

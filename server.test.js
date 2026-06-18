@@ -159,6 +159,33 @@ async function run() {
     payload = await response.json();
     assert.strictEqual(payload.notes.length, 0);
 
+    response = await request(baseUrl, "/api/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ username: "alice2", password: "new-secret" }),
+    });
+    assert.strictEqual(response.status, 204);
+
+    response = await request(baseUrl, "/api/login", {
+      method: "POST",
+      body: JSON.stringify({ username: "alice2", password: "secret1" }),
+    });
+    assert.strictEqual(response.status, 401);
+
+    response = await requestWithCookie(baseUrl, "/api/me", aliceCookie);
+    assert.strictEqual(response.status, 401);
+
+    response = await request(baseUrl, "/api/login", {
+      method: "POST",
+      body: JSON.stringify({ username: "alice2", password: "new-secret" }),
+    });
+    assert.strictEqual(response.status, 200);
+
+    response = await request(baseUrl, "/api/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ username: "missing-user", password: "new-secret" }),
+    });
+    assert.strictEqual(response.status, 204);
+
     console.log("API tests passed");
   } finally {
     await new Promise((resolve) => server.close(resolve));

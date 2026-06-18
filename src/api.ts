@@ -36,6 +36,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
+  resetPassword: (username: string, password: string) =>
+    request<void>("/api/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
   logout: () => request<void>("/api/logout", { method: "POST" }),
   rename: (username: string) =>
     request<{ user: User }>("/api/me", {

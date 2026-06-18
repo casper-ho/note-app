@@ -23,7 +23,7 @@ import {
 import type { AppMetadata, Folder, Note, Theme, User } from "./types";
 
 type Screen = "list" | "editor";
-type AuthMode = "login" | "register";
+type AuthMode = "login" | "register" | "reset";
 
 function AvatarImage({ user, className }: { user: User; className: string }) {
   return <img className={className} src={getAvatarUrl(user)} alt={`${user.username}的头像`} />;
@@ -32,6 +32,7 @@ function AvatarImage({ user, className }: { user: User; className: string }) {
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUser: boolean) => void }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,9 +40,21 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
     const data = new FormData(event.currentTarget);
     const username = String(data.get("username") || "").trim();
     const password = String(data.get("password") || "");
+    const confirmPassword = String(data.get("confirmPassword") || "");
     setError("");
+    setMessage("");
+    if (mode === "reset" && password !== confirmPassword) {
+      setError("两次输入的密码不一致");
+      return;
+    }
     setBusy(true);
     try {
+      if (mode === "reset") {
+        await api.resetPassword(username, password);
+        setMode("login");
+        setMessage("密码已重置，请使用新密码登录");
+        return;
+      }
       const result = mode === "login"
         ? await api.login(username, password)
         : await api.register(username, password);
@@ -51,7 +64,8 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
       setError(
         message === "Invalid username or password" ? "用户名或密码错误"
           : message === "Username already exists" ? "用户名已被占用"
-            : "暂时无法登录，请稍后再试",
+            : mode === "reset" ? "密码重置失败，请稍后再试"
+              : "暂时无法登录，请稍后再试",
       );
     } finally {
       setBusy(false);
@@ -63,8 +77,12 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
       <section className="auth-card">
         <div className="auth-mark">H</div>
         <p className="eyebrow">HNOTE</p>
-        <h1>{mode === "login" ? "欢迎回来" : "创建你的笔记空间"}</h1>
-        <p className="auth-intro">安静、快速地记下每个稍纵即逝的想法。</p>
+        <h1>
+          {mode === "login" ? "欢迎回来" : mode === "register" ? "创建你的笔记空间" : "重置密码"}
+        </h1>
+        <p className="auth-intro">
+          {mode === "reset" ? "输入用户名并设置一个新的登录密码。" : "安静、快速地记下每个稍纵即逝的想法。"}
+        </p>
         <form onSubmit={submit}>
           <label>
             用户名
@@ -81,16 +99,38 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User, isNewUs
               placeholder="至少 6 个字符"
             />
           </label>
+          {mode === "reset" && (
+            <label>
+              确认新密码
+              <input
+                name="confirmPassword"
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="再次输入新密码"
+              />
+            </label>
+          )}
           <div className="form-error" role="alert">{error}</div>
+          {message && <div className="form-success" role="status">{message}</div>}
           <button className="primary wide" disabled={busy} type="submit">
-            {busy ? "请稍候…" : mode === "login" ? "登录" : "注册"}
+            {busy ? "请稍候…" : mode === "login" ? "登录" : mode === "register" ? "注册" : "重置密码"}
           </button>
         </form>
+        {mode === "login" && (
+          <button className="text-button auth-switch auth-reset" onClick={() => {
+            setMode("reset");
+            setError("");
+            setMessage("");
+          }}>忘记密码？</button>
+        )}
         <button className="text-button auth-switch" onClick={() => {
-          setMode(mode === "login" ? "register" : "login");
+          setMode(mode === "register" ? "login" : mode === "reset" ? "login" : "register");
           setError("");
+          setMessage("");
         }}>
-          {mode === "login" ? "没有账号？创建一个" : "已有账号？返回登录"}
+          {mode === "login" ? "没有账号？创建一个" : "返回登录"}
         </button>
       </section>
     </main>
