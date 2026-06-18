@@ -1,14 +1,37 @@
 {
   "name": "xiaowang-notes",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
+  "description": "Electron + React + TypeScript notes client",
+  "main": "dist-electron/main.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node server.js",
-    "test": "node server.test.js"
+    "dev": "npm run build && electron .",
+    "start": "electron .",
+    "start:server": "node server.js",
+    "build": "vite build && tsc -p tsconfig.electron.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "test": "npm run test:api && npm run test:ui",
+    "test:api": "node server.test.js",
+    "test:ui": "vitest run"
   },
   "dependencies": {
     "express": "^4.18.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
     "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22.15.30",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.5.2",
+    "electron": "^36.4.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.3"
   }
 }

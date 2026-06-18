@@ -18,9 +18,10 @@ const {
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
+const staticDir = process.env.STATIC_DIR || __dirname;
 
 app.use(express.json());
-app.use(express.static(__dirname));
+app.use(express.static(staticDir));
 
 function parseCookies(req) {
   return Object.fromEntries(
@@ -217,7 +218,7 @@ app.delete("/api/notes/:id", requireUser, async (req, res, next) => {
 });
 
 app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.sendFile(path.join(staticDir, "index.html"));
 });
 
 app.use((error, req, res, next) => {

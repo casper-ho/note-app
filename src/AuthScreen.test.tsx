@@ -1,0 +1,36 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+describe("账号入口", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("未登录时可以切换到注册表单并提交", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Authentication required" }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        user: { id: "u1", username: "alice", createdAt: "2026-01-01T00:00:00.000Z" },
+      }), { status: 201, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ notes: [] }), { status: 200, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        note: {
+          id: "n1",
+          title: "新笔记",
+          content: "",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      }), { status: 201, headers: { "Content-Type": "application/json" } }));
+
+    render(<App />);
+    await screen.findByText("欢迎回来");
+    fireEvent.click(screen.getByText("没有账号？创建一个"));
+    expect(screen.getByText("创建你的笔记空间")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByLabelText("密码"), { target: { value: "secret1" } });
+    fireEvent.click(screen.getByRole("button", { name: "注册" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/register", expect.objectContaining({ method: "POST" })));
+    await screen.findByText("小王笔记");
+  });
+});
