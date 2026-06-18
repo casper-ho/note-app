@@ -198,7 +198,12 @@
     try {
       const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "[]");
       if (Array.isArray(parsed)) {
-        return { notes: parsed, folders: [], trash: { noteIds: [], folders: [] } };
+        return {
+          notes: parsed,
+          folders: [],
+          trash: { noteIds: [], folders: [] },
+          pinned: { noteIds: [], folderIds: [] },
+        };
       }
       return {
         notes: Array.isArray(parsed.notes) ? parsed.notes : [],
@@ -207,9 +212,18 @@
           noteIds: Array.isArray(parsed.trash?.noteIds) ? parsed.trash.noteIds : [],
           folders: Array.isArray(parsed.trash?.folders) ? parsed.trash.folders : [],
         },
+        pinned: {
+          noteIds: Array.isArray(parsed.pinned?.noteIds) ? parsed.pinned.noteIds : [],
+          folderIds: Array.isArray(parsed.pinned?.folderIds) ? parsed.pinned.folderIds : [],
+        },
       };
     } catch {
-      return { notes: [], folders: [], trash: { noteIds: [], folders: [] } };
+      return {
+        notes: [],
+        folders: [],
+        trash: { noteIds: [], folders: [] },
+        pinned: { noteIds: [], folderIds: [] },
+      };
     }
   }
 
@@ -316,6 +330,7 @@
     let notes = initialState.notes;
     let folders = initialState.folders;
     let trash = initialState.trash;
+    let pinned = initialState.pinned;
     let activeId = notes[0]?.id || null;
     let currentFolderId = null;
     let selectionMode = false;
@@ -350,7 +365,7 @@
     }
 
     function persist() {
-      saveAppState(storage, { notes: usingApi ? [] : notes, folders, trash });
+      saveAppState(storage, { notes: usingApi ? [] : notes, folders, trash, pinned });
       elements.status.textContent = "已保存";
     }
 
@@ -397,6 +412,53 @@
       trash = normalizeTrashState(nextTrash);
     }
 
+    function setPinned(nextPinned) {
+      pinned = {
+        noteIds: [...new Set(nextPinned.noteIds || [])],
+        folderIds: [...new Set(nextPinned.folderIds || [])],
+      };
+    }
+
+    function removePinnedItems(noteIdsToRemove, folderIdsToRemove) {
+      setPinned({
+        noteIds: pinned.noteIds.filter((id) => !noteIdsToRemove.includes(id)),
+        folderIds: pinned.folderIds.filter((id) => !folderIdsToRemove.includes(id)),
+      });
+    }
+
+    function sortWithPinned(items, pinnedIds) {
+      const pinnedSet = new Set(pinnedIds);
+      return [...items].sort((a, b) => {
+        const pinDelta = Number(pinnedSet.has(b.id)) - Number(pinnedSet.has(a.id));
+        if (pinDelta !== 0) return pinDelta;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+    }
+
+    function togglePinnedNote(noteId) {
+      const pinnedSet = new Set(pinned.noteIds);
+      if (pinnedSet.has(noteId)) {
+        pinnedSet.delete(noteId);
+      } else {
+        pinnedSet.add(noteId);
+      }
+      setPinned({ noteIds: [...pinnedSet], folderIds: pinned.folderIds });
+      persist();
+      render();
+    }
+
+    function togglePinnedFolder(folderId) {
+      const pinnedSet = new Set(pinned.folderIds);
+      if (pinnedSet.has(folderId)) {
+        pinnedSet.delete(folderId);
+      } else {
+        pinnedSet.add(folderId);
+      }
+      setPinned({ noteIds: pinned.noteIds, folderIds: [...pinnedSet] });
+      persist();
+      render();
+    }
+
     function getDeletedNoteIds() {
       return new Set([
         ...trash.noteIds,
@@ -441,6 +503,7 @@
         noteIds: [...trash.noteIds, ...noteIds],
         folders: [...trash.folders, ...foldersToTrash],
       });
+      removePinnedItems([...noteIds, ...folderNoteIds], folderIdsToDelete);
       folders = removeFoldersByIds(removeNoteIdsFromFolders(folders, noteIds), folderIdsToDelete);
     }
 
@@ -461,6 +524,7 @@
         noteIds: trash.noteIds.filter((id) => !allNoteIdsToDelete.includes(id)),
         folders: removeFoldersByIds(removeNoteIdsFromFolders(trash.folders, allNoteIdsToDelete), folderIdsToDelete),
       });
+      removePinnedItems(allNoteIdsToDelete, folderIdsToDelete);
       return true;
     }
 
@@ -475,7 +539,8 @@
       } else {
         baseNotes = getLooseNotes(getAvailableNotes(), folders);
       }
-      return filterNotes(baseNotes, elements.search.value);
+      const visibleNotes = filterNotes(baseNotes, elements.search.value);
+      return isTrashContext() ? visibleNotes : sortWithPinned(visibleNotes, pinned.noteIds);
     }
 
     function getVisibleFolders() {
@@ -487,7 +552,7 @@
       }
       if (currentFolderId) return [];
       const keyword = elements.search.value.trim().toLowerCase();
-      const sortedFolders = [...folders].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      const sortedFolders = sortWithPinned(folders, pinned.folderIds);
       if (!keyword) return sortedFolders;
       return sortedFolders.filter((folder) => folder.name.toLowerCase().includes(keyword));
     }
@@ -665,9 +730,11 @@
         const row = documentRef.createElement("div");
         const checkbox = documentRef.createElement("input");
         const button = documentRef.createElement("button");
+        const pinButton = documentRef.createElement("button");
         const title = documentRef.createElement("span");
         const meta = documentRef.createElement("span");
         const isSelected = selectedIds.has(folderSelectionKey(folder.id));
+        const isPinned = pinned.folderIds.includes(folder.id);
         row.className = `note-row${selectionMode ? " selecting" : ""}`;
         checkbox.type = "checkbox";
         checkbox.className = "note-check";
@@ -678,12 +745,17 @@
         button.type = "button";
         button.className = `folder-item${isSelected ? " selected" : ""}`;
         button.dataset.folderId = folder.id;
+        pinButton.type = "button";
+        pinButton.className = `pin-button${isPinned ? " active" : ""}`;
+        pinButton.dataset.pinFolderId = folder.id;
+        pinButton.textContent = isPinned ? "取消置顶" : "置顶";
+        pinButton.hidden = isTrashContext();
         title.className = "folder-title";
         meta.className = "folder-meta";
         title.textContent = folder.name;
         meta.textContent = `${folder.noteIds.length} 篇笔记`;
         button.append(title, meta);
-        row.append(checkbox, button);
+        row.append(checkbox, button, pinButton);
         item.appendChild(row);
         elements.list.appendChild(item);
       });
@@ -702,10 +774,12 @@
         const row = documentRef.createElement("div");
         const checkbox = documentRef.createElement("input");
         const button = documentRef.createElement("button");
+        const pinButton = documentRef.createElement("button");
         const title = documentRef.createElement("span");
         const body = documentRef.createElement("span");
         const noteKey = noteSelectionKey(note.id);
         const isSelected = selectedIds.has(noteKey);
+        const isPinned = pinned.noteIds.includes(note.id);
 
         row.className = `note-row${selectionMode ? " selecting" : ""}`;
         checkbox.type = "checkbox";
@@ -721,13 +795,18 @@
           isSelected ? "selected" : "",
         ].filter(Boolean).join(" ");
         button.dataset.noteId = note.id;
+        pinButton.type = "button";
+        pinButton.className = `pin-button${isPinned ? " active" : ""}`;
+        pinButton.dataset.pinNoteId = note.id;
+        pinButton.textContent = isPinned ? "取消置顶" : "置顶";
+        pinButton.hidden = isTrashContext();
         title.className = "note-title";
         body.className = "note-preview";
         title.textContent = normalizeTitle(note);
         body.textContent = preview(note);
 
         button.append(title, body);
-        row.append(checkbox, button);
+        row.append(checkbox, button, pinButton);
         item.appendChild(row);
         elements.list.appendChild(item);
       });
@@ -898,7 +977,7 @@
         selectedIds.clear();
         selectionMode = false;
         elements.search.value = "";
-        activeId = getVisibleNotes()[0]?.id || sortNotes(notes)[0]?.id || null;
+        activeId = getVisibleNotes()[0]?.id || sortNotes(getAvailableNotes())[0]?.id || null;
         render();
         return;
       }
@@ -924,6 +1003,18 @@
           selectedIds.delete(folderId);
         }
         render();
+        return;
+      }
+
+      const pinFolderButton = event.target.closest("[data-pin-folder-id]");
+      if (pinFolderButton) {
+        togglePinnedFolder(pinFolderButton.dataset.pinFolderId);
+        return;
+      }
+
+      const pinNoteButton = event.target.closest("[data-pin-note-id]");
+      if (pinNoteButton) {
+        togglePinnedNote(pinNoteButton.dataset.pinNoteId);
         return;
       }
 
@@ -1071,6 +1162,9 @@
       },
       get trash() {
         return trash;
+      },
+      get pinned() {
+        return pinned;
       },
       get activeId() {
         return activeId;

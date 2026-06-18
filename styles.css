@@ -401,15 +401,16 @@ body[data-theme="dark"] .toolbar-button.danger:disabled {
 }
 
 .note-row {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 8px;
   margin: 4px 0;
 }
 
 .note-row.selecting {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0;
 }
 
 .note-check {
@@ -444,6 +445,31 @@ body[data-theme="dark"] .toolbar-button.danger:disabled {
 .note-item.selected {
   border-color: rgba(32, 107, 95, 0.45);
   background: rgba(32, 107, 95, 0.08);
+}
+
+.pin-button {
+  align-self: center;
+  min-width: 66px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 8px;
+  background: var(--input-bg);
+  color: var(--accent-strong);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pin-button:hover {
+  border-color: rgba(32, 107, 95, 0.45);
+  background: var(--hover-bg);
+}
+
+.pin-button.active {
+  border-color: rgba(32, 107, 95, 0.45);
+  background: rgba(32, 107, 95, 0.1);
 }
 
 .folder-item,
