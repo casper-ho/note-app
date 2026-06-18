@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import {
   countWords,
@@ -109,6 +109,7 @@ function App() {
   const [moveOpen, setMoveOpen] = useState(false);
   const [error, setError] = useState("");
   const saveTimers = useRef(new Map<string, number>());
+  const contentInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     api.me()
@@ -182,6 +183,13 @@ function App() {
   }, [currentFolder, deletedNoteIds, folderId, inTrash, metadata, notes, query]);
 
   const activeNote = notes.find((note) => note.id === activeId) ?? null;
+
+  useLayoutEffect(() => {
+    const input = contentInputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.max(input.scrollHeight, 360)}px`;
+  }, [activeNote?.content, activeId, screen]);
 
   function patchMetadata(updater: (current: AppMetadata) => AppMetadata) {
     setMetadata((current) => current ? updater(current) : current);
@@ -523,30 +531,33 @@ function App() {
             onClick={() => activeNote && deleteItems([activeNote.id], [])}
           >{inTrash ? "永久删除" : "删除"}</button>
         </header>
-        {error ? <div className="editor-empty"><h2>出了点小状况</h2><p>{error}</p></div> : activeNote ? (
-          <article className="editor-paper">
-            {inTrash && <div className="read-only-banner">最近删除中的笔记为只读，可先恢复后继续编辑。</div>}
-            <input
-              className="title-input"
-              aria-label="笔记标题"
-              value={activeNote.title}
-              readOnly={inTrash}
-              onChange={(event) => updateActive({ title: event.target.value })}
-              placeholder="无标题笔记"
-            />
-            <textarea
-              className="content-input"
-              aria-label="笔记正文"
-              value={activeNote.content}
-              readOnly={inTrash}
-              onChange={(event) => updateActive({ content: event.target.value })}
-              placeholder="写点什么…"
-            />
-            <footer>{countWords(activeNote.content)} 字</footer>
-          </article>
-        ) : (
-          <div className="editor-empty"><div className="empty-glyph">✎</div><h2>选择一篇笔记</h2><p>或新建一篇，开始记录此刻。</p></div>
-        )}
+        <div className="editor-scroll">
+          {error ? <div className="editor-empty"><h2>出了点小状况</h2><p>{error}</p></div> : activeNote ? (
+            <article className="editor-paper">
+              {inTrash && <div className="read-only-banner">最近删除中的笔记为只读，可先恢复后继续编辑。</div>}
+              <input
+                className="title-input"
+                aria-label="笔记标题"
+                value={activeNote.title}
+                readOnly={inTrash}
+                onChange={(event) => updateActive({ title: event.target.value })}
+                placeholder="无标题笔记"
+              />
+              <textarea
+                ref={contentInputRef}
+                className="content-input"
+                aria-label="笔记正文"
+                value={activeNote.content}
+                readOnly={inTrash}
+                onChange={(event) => updateActive({ content: event.target.value })}
+                placeholder="写点什么…"
+              />
+              <footer>{countWords(activeNote.content)} 字</footer>
+            </article>
+          ) : (
+            <div className="editor-empty"><div className="empty-glyph">✎</div><h2>选择一篇笔记</h2><p>或新建一篇，开始记录此刻。</p></div>
+          )}
+        </div>
       </section>
 
       {moveOpen && (

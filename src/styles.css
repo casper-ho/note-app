@@ -318,13 +318,14 @@ textarea:focus-visible {
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   background:
     radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--accent-soft) 38%, transparent), transparent 28%),
     var(--canvas);
 }
 .editor-header {
   display: flex;
+  flex: 0 0 auto;
   height: 67px;
   align-items: center;
   justify-content: flex-end;
@@ -347,13 +348,21 @@ textarea:focus-visible {
 .delete-button:disabled { opacity: .35; cursor: default; }
 .mobile-back { display: none; }
 
+.editor-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .editor-paper {
   display: flex;
   width: min(820px, calc(100% - 72px));
-  min-height: 0;
-  flex: 1;
+  min-height: calc(100% - 32px);
   flex-direction: column;
-  align-self: center;
+  margin-right: auto;
+  margin-left: auto;
   margin-bottom: 32px;
   border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   border-radius: 18px;
@@ -381,11 +390,10 @@ textarea:focus-visible {
   letter-spacing: -.04em;
 }
 .content-input {
-  min-height: 0;
-  flex: 1;
-  overflow-y: auto;
+  min-height: 360px;
+  flex: 0 0 auto;
+  overflow: hidden;
   resize: none;
-  overscroll-behavior: contain;
   font-family: "Noto Serif SC", serif;
   font-size: 17px;
   line-height: 1.95;
@@ -500,7 +508,7 @@ textarea:focus-visible {
   .app-header { padding-top: 48px; }
   .editor-header { height: 72px; justify-content: space-between; padding: 35px 18px 8px; }
   .mobile-back { display: block; margin-right: auto; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
-  .editor { overflow-y: auto; }
+  .editor { overflow: hidden; }
   .editor-header {
     position: sticky;
     z-index: 2;
@@ -510,8 +518,7 @@ textarea:focus-visible {
   }
   .editor-paper {
     width: 100%;
-    min-height: calc(100% - 72px);
-    flex: 0 0 auto;
+    min-height: 100%;
     margin: 0;
     border: 0;
     border-radius: 0;
@@ -533,7 +540,6 @@ textarea:focus-visible {
   }
   .editor-paper {
     min-height: 520px;
-    flex: 0 0 auto;
     padding-top: 34px;
   }
   .content-input {
