@@ -54,7 +54,9 @@ textarea:focus-visible {
 .sidebar {
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
+  overflow: hidden;
   border-right: 1px solid var(--line);
   background: var(--sidebar);
 }
@@ -202,7 +204,7 @@ textarea:focus-visible {
 
 .note-list {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
@@ -211,9 +213,12 @@ textarea:focus-visible {
 
 .note-list-content {
   min-height: 0;
-  flex: 1;
-  overflow-y: auto;
+  flex: 1 1 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
   padding-bottom: 12px;
+  scrollbar-gutter: stable;
 }
 
 .folder-path {
@@ -398,7 +403,7 @@ textarea:focus-visible {
   font-size: 17px;
   line-height: 1.95;
 }
-.editor-paper footer { padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: right; }
+.editor-paper footer { margin-top: auto; padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: right; }
 .read-only-banner { margin: -18px 0 24px; border-radius: 8px; padding: 9px 11px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
 
 .editor-empty, .splash {

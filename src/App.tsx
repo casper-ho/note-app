@@ -191,6 +191,17 @@ function App() {
     if (!input) return;
     input.style.height = "auto";
     input.style.height = `${Math.max(input.scrollHeight, 360)}px`;
+
+    const scrollArea = editorScrollRef.current;
+    if (!scrollArea) return;
+    if (!activeNote?.content) {
+      scrollArea.scrollTop = 0;
+      return;
+    }
+    const maxScrollTop = Math.max(0, scrollArea.scrollHeight - scrollArea.clientHeight);
+    if (scrollArea.scrollTop > maxScrollTop) {
+      scrollArea.scrollTop = maxScrollTop;
+    }
   }, [activeNote?.content, activeId, screen]);
 
   useLayoutEffect(() => {
